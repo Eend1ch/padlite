@@ -1,0 +1,8 @@
+[package]
+name = "padlite-games"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+
+# Только std, без Windows API (SPEC, «Интерфейсы волны 5А»).
+[dependencies]

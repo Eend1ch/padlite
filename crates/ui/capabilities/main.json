@@ -1,0 +1,28 @@
+{
+  "identifier": "main",
+  "description": "Только свои команды и подписка на события daemon",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "allow-connect",
+    "allow-send",
+    "allow-start-daemon",
+    "allow-trigger-preview",
+    "allow-trigger-presets",
+    "allow-is-minimized",
+    "allow-app-version",
+    "allow-open-support",
+    "allow-games-list",
+    "allow-game-add",
+    "allow-game-enable",
+    "allow-game-disable",
+    "allow-game-remove",
+    "allow-game-pick",
+    "allow-stick-rest",
+    "allow-stick-circle",
+    "allow-doctor",
+    "allow-profiles-export",
+    "allow-profiles-pick",
+    "allow-key-names"
+  ]
+}

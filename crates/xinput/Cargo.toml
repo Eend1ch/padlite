@@ -1,0 +1,26 @@
+[package]
+name = "padlite-xinput"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+name = "padlite_xinput"
+crate-type = ["cdylib"]
+
+[features]
+# Ординалы экспортов как у системной xinput9_1_0.dll (@2..@5).
+xinput9_1_0 = []
+
+[dependencies]
+padlite-core = { path = "../core" }
+padlite-device = { path = "../device", default-features = false }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemInformation",
+] }
+
+# Только для проверки, что маркер в DLL тот же, который ищет установщик.
+[dev-dependencies]
+padlite-games = { path = "../games" }

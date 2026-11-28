@@ -1,0 +1,19 @@
+# Build outputs
+/target/
+/dist/
+*.pdb
+
+# Dumps and temporary files
+*.dump
+*.log
+*.tmp
+*.padlite-tmp
+
+# Editors & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+Thumbs.db
+Desktop.ini
+.DS_Store

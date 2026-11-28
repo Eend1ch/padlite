@@ -1,0 +1,25 @@
+[package]
+name = "padlite-ui"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+padlite-core = { path = "../core" }
+padlite-client = { path = "../client" }
+padlite-games = { path = "../games" }
+serde = { version = "1", features = ["derive"] }
+# custom-protocol: файлы из `web` вшиваются в программу и в обычной `cargo build`
+tauri = { version = "2", default-features = false, features = ["wry", "custom-protocol"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+tauri-build = "2"

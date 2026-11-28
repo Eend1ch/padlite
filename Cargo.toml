@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/device", "crates/cli", "crates/daemon", "crates/client", "crates/ui", "crates/games", "crates/xinput"]
+
+# Меньше размер, значит меньше памяти под код.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

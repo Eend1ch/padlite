@@ -1,0 +1,6 @@
+# Исключаем служебные файлы репозитория из автоматических архивов Source code на GitHub Releases
+.github export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore
+AGENTS.md export-ignore
+PROGRESS.md export-ignore
