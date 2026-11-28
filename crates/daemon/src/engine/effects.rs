@@ -10,6 +10,9 @@ use padlite_device::{DeviceError, Mic};
 
 use super::{failure, name, ok, rumble_command, Applied, Engine, Motor};
 
+/// Стандартный глубокий синий PlayStation на физических LED DualSense (без зелёной примеси).
+const DEFAULT_LIGHTBAR: [u8; 3] = [0, 0, 255];
+
 impl Engine {
     /// Записывает всё, что ещё не записано: остановку моторов, настройки, индикатор.
     pub(super) fn sync(&mut self) {
@@ -49,9 +52,12 @@ impl Engine {
             .light
             .as_ref()
             .map(|light| light.effect().color_at(self.animation_start.elapsed()));
+        // На Windows после ReleaseLeds консоль не присылает цвет сама, поэтому
+        // при сбросе возвращаем стандартный синий [0, 0, 255] (настройка остаётся None).
+        let lightbar = color.or(release.then_some(DEFAULT_LIGHTBAR));
         let off = |was: bool| was.then_some(TriggerEffect::Off);
         let command = OutputCommand {
-            lightbar: color,
+            lightbar,
             player_leds: settings
                 .player_leds
                 .and_then(player_pattern)
@@ -60,8 +66,8 @@ impl Engine {
             right_trigger: settings.right_trigger.or(off(before.right)),
             ..Default::default()
         };
-        // по Bluetooth подсветку перед первым цветом нужно освободить
-        if color.is_some() && bus == Bus::Bluetooth && !ready {
+        // по Bluetooth подсветку перед первым цветом (или после ReleaseLeds) нужно освободить
+        if lightbar.is_some() && bus == Bus::Bluetooth && (!ready || release) {
             self.send(
                 id,
                 &OutputCommand {
@@ -77,8 +83,8 @@ impl Engine {
         self.applied.insert(pad, after);
         if let Some(source) = self.sources.get_mut(&id) {
             source.dirty = false;
-            source.color = color;
-            source.lightbar_ready = color.is_some() || (ready && !release);
+            source.color = lightbar;
+            source.lightbar_ready = lightbar.is_some() || (ready && !release);
         }
         Ok(())
     }

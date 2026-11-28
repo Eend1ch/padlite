@@ -2095,7 +2095,7 @@ progress.battery.low::-webkit-progress-value {
   border-color: #ffffff;
 }
 
-.swatch-ps { background: #0050ff; }
+.swatch-ps { background: #0000ff; }
 .swatch-ice { background: #58a6ff; }
 .swatch-mint { background: #2dd48f; }
 .swatch-amber { background: #f5a623; }

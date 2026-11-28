@@ -655,6 +655,9 @@ const lightForm = form($("light-form"), () => {
     $("light-effect").value = light.effect;
     if (light.color) $("light-color").value = hex(light.color);
     if (light.period_ms !== undefined) $("light-period").value = light.period_ms / 1000;
+  } else {
+    $("light-effect").value = "static";
+    $("light-color").value = "#0000ff";
   }
   showLightFields();
 });
