@@ -20,6 +20,7 @@
       <button type="button" data-section="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-7 5 14 2.5-7h4"/></svg><span data-i18n="nav.check">Тест ввода</span></button>
       <button type="button" data-section="light"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M6 6l1.4 1.4M16.6 16.6L18 18M18 6l-1.4 1.4M7.4 16.6L6 18M12 8a4 4 0 100 8 4 4 0 000-8z"/></svg><span data-i18n="nav.light">Подсветка</span></button>
       <button type="button" data-section="triggers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h7a4 4 0 014 4v3c-5 0-8 3-9 9H7a2 2 0 01-2-2V6a2 2 0 012-2z"/></svg><span data-i18n="nav.triggers">Триггеры</span></button>
+      <button type="button" data-section="tuning"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/></svg><span data-i18n="nav.tuning">Тюнинг</span></button>
       <button type="button" data-section="profiles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg><span data-i18n="nav.profiles">Профили</span></button>
       <button type="button" data-section="games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a4 4 0 014 4l.5 4c.3 2-1 3.5-2.5 3.5S16.5 16 15 15H9c-1.5 1-2.5 3.5-4 3.5S2.2 17 2.5 15L3 11a4 4 0 014-4zM8 9.5v4M6 11.5h4M16 11.5h.01"/></svg><span data-i18n="nav.games">Игры (Xbox)</span></button>
       <button type="button" data-section="mouse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 016 6v6a6 6 0 01-12 0V9a6 6 0 016-6zM12 3v7M6 10h12"/></svg><span data-i18n="nav.mouse">Управление ПК</span></button>
@@ -42,7 +43,6 @@
           <span id="version">PadLite</span>
           <button type="button" class="side-support-link" data-goto="settings" title="Поддержать разработку PadLite" data-i18n-title="side.support_title" data-i18n="side.support">Поддержать</button>
         </div>
-        <span class="side-meta-sub" data-i18n="side.meta_sub">MIT · не связана с Sony</span>
       </div>
     </div>
   </aside>
@@ -85,6 +85,13 @@
           <span id="problems-text"></span>
           <button type="button" data-goto="doctor" data-i18n="banner.open_doctor">Открыть диагностику</button>
         </div>
+        <div id="unverified-banner" class="banner info-banner experimental-banner" hidden>
+          <div class="banner-body">
+            <strong data-i18n="exp.banner_title">Экспериментальный режим · Непроверенное устройство</strong>
+            <p id="unverified-banner-text" data-i18n="exp.banner_desc">Аппаратная проверка выполнена на Sony DualSense. Для этого контроллера функции работают в экспериментальном режиме; неподдерживаемые возможности скрываются автоматически.</p>
+          </div>
+          <button type="button" id="unverified-dismiss" class="ghost" data-i18n="btn.close">Скрыть</button>
+        </div>
 
         <!-- ==================== ОБЗОР ==================== -->
         <section id="section-overview" class="section" aria-labelledby="title-overview">
@@ -95,13 +102,13 @@
             </div>
             <div class="skin-picker" role="group" aria-label="Вид контроллера" data-i18n-aria="skin.group_aria">
               <button type="button" data-pad-skin-btn="wire" aria-pressed="true" title="3D-чертёжная схема" data-i18n-title="skin.wire_title">
-                <span class="skin-swatch wire" aria-hidden="true"></span><span data-i18n="skin.wire">Схема</span>
+                <span class="skin-dot" aria-hidden="true"></span><span data-i18n="skin.wire">Схема</span>
               </button>
               <button type="button" data-pad-skin-btn="dark" aria-pressed="false" title="Midnight Black" data-i18n-title="skin.dark_title">
-                <span class="skin-swatch dark" aria-hidden="true"></span><span data-i18n="skin.dark">Тёмный</span>
+                <span class="skin-dot" aria-hidden="true"></span><span data-i18n="skin.dark">Тёмный</span>
               </button>
               <button type="button" data-pad-skin-btn="white" aria-pressed="false" title="Классический белый" data-i18n-title="skin.white_title">
-                <span class="skin-swatch white" aria-hidden="true"></span><span data-i18n="skin.white">Белый</span>
+                <span class="skin-dot" aria-hidden="true"></span><span data-i18n="skin.white">Белый</span>
               </button>
             </div>
           </div>
@@ -257,6 +264,7 @@
               <p class="hint subtitle" data-i18n="light.sub">Цвет световой полосы, эффекты анимации и 5 индикаторов игрока.</p>
             </div>
           </div>
+          <p id="light-unsupported-note" class="banner info-banner" data-i18n="exp.light_unsupported" hidden>Подключённый контроллер не поддерживает управление RGB-подсветкой или индикаторами игрока.</p>
           <figure class="stage small">
             <div id="view-light"></div>
             <figcaption data-i18n="light.preview_caption">Предпросмотр. На геймпад настройки попадут после «Применить».</figcaption>
@@ -326,11 +334,239 @@
             </div>
             <button type="button" id="triggers-off" data-i18n="triggers.off_both">Выключить оба триггера</button>
           </div>
+          <p id="triggers-unsupported-note" class="banner info-banner" data-i18n="exp.triggers_unsupported" hidden>Адаптивные триггеры и USB Audio Haptics поддерживаются только контроллерами DualSense / DualSense Edge.</p>
           <figure class="stage small">
             <div id="view-triggers"></div>
             <figcaption data-i18n="triggers.caption">Индикатором отмечен триггер с включённым эффектом. Игры могут перезаписывать его.</figcaption>
           </figure>
           <div class="grid equal-grid two-col" id="trigger-forms"></div>
+
+          <div class="grid equal-grid two-col tier-grid">
+            <fieldset id="smart-reload-form" class="card-flex">
+              <legend data-i18n="triggers.smart_title">Smart Reload (Уровень 1)</legend>
+              <p class="hint field-hint" data-i18n="triggers.smart_desc">Временно снимает сопротивление R2 при нажатии кнопки перезарядки.</p>
+              <label class="toggle"><input type="checkbox" id="smart-reload-enabled"><span data-i18n="triggers.smart_enable">Включить Smart Reload</span></label>
+              <div class="pair-fields">
+                <label><span data-i18n="triggers.smart_button">Кнопка перезарядки</span>
+                  <select id="smart-reload-button">
+                    <option value="square" data-i18n="btn_name.square">Квадрат</option>
+                    <option value="cross" data-i18n="btn_name.cross">Крест</option>
+                    <option value="circle" data-i18n="btn_name.circle">Круг</option>
+                    <option value="triangle" data-i18n="btn_name.triangle">Треугольник</option>
+                    <option value="l1">L1</option>
+                    <option value="r1">R1</option>
+                    <option value="l3">L3</option>
+                    <option value="r3">R3</option>
+                    <option value="touchpad" data-i18n="btn_name.touchpad">Тачпад</option>
+                  </select>
+                </label>
+                <label><span data-i18n="triggers.smart_duration">Длительность, мс</span>
+                  <input type="number" id="smart-reload-duration" min="100" max="10000" step="50" value="1500">
+                </label>
+              </div>
+              <div class="card-actions row">
+                <button type="button" id="smart-reload-apply" class="primary" data-i18n="btn.apply">Применить</button>
+              </div>
+            </fieldset>
+
+            <fieldset id="passthrough-form" class="card-flex">
+              <legend data-i18n="triggers.passthrough_title">Нативный режим (Уровень 3)</legend>
+              <p class="hint field-hint" data-i18n="triggers.passthrough_desc">Приостанавливает все HID-переопределения PadLite (триггеры, подсветку, UDP), чтобы игры с официальной поддержкой DualSense управляли геймпадом напрямую.</p>
+              <label class="toggle"><input type="checkbox" id="native-passthrough"><span data-i18n="triggers.passthrough_enable">Включить Native Passthrough</span></label>
+              <p id="passthrough-status" class="hint card-foot"></p>
+            </fieldset>
+          </div>
+
+          <fieldset id="haptics-form" class="haptics-card">
+            <legend data-i18n="haptics.title">USB Audio Haptics (WASAPI Loopback)</legend>
+            <div class="haptics-head">
+              <label class="toggle"><input type="checkbox" id="haptics-enabled"><span data-i18n="haptics.enable">Передавать басы системного звука в актуаторы DualSense</span></label>
+              <span id="haptics-status-pill" class="tag" data-i18n="haptics.status_off">Выключено</span>
+            </div>
+            <div class="grid two-col haptics-sliders">
+              <label class="slider-row">
+                <span class="slider-head"><span data-i18n="haptics.intensity">Интенсивность</span><output id="haptics-intensity-out" class="num">100%</output></span>
+                <input type="range" id="haptics-intensity" min="0" max="200" step="5" value="100">
+              </label>
+              <label class="slider-row">
+                <span class="slider-head"><span data-i18n="haptics.cutoff">Частота среза ФНЧ (бас)</span><output id="haptics-cutoff-out" class="num">160 Hz</output></span>
+                <input type="range" id="haptics-cutoff" min="80" max="250" step="5" value="160">
+              </label>
+            </div>
+            <p id="haptics-hint" class="hint field-hint" data-i18n="haptics.hint">Работает без драйверов ядра и виртуальных аудиокабелей (каналы 3 и 4 по USB; динамик и наушники геймпада остаются беззвучными).</p>
+            <div class="card-actions row">
+              <button type="button" id="haptics-apply" class="primary" data-i18n="haptics.apply">Применить аудио-тактику</button>
+              <button type="button" id="haptics-reset" class="ghost" data-i18n="btn.reset">Сбросить</button>
+            </div>
+          </fieldset>
+        </section>
+
+        <!-- ==================== ТЮНИНГ (СТИКИ И ГИРОСКОП) ==================== -->
+        <section id="section-tuning" class="section" aria-labelledby="title-tuning" hidden>
+          <div class="section-head">
+            <div>
+              <h2 id="title-tuning" tabindex="-1" data-i18n="tuning.title">Стики и гироскоп</h2>
+              <p class="hint subtitle" data-i18n="tuning.sub">Мёртвые зоны, кривые отклика и прицеливание гироскопом без драйверов ядра.</p>
+            </div>
+            <div class="row">
+              <button type="button" id="tuning-reset" class="ghost" data-i18n="btn.reset">Сбросить</button>
+              <button type="button" id="tuning-apply" class="primary" data-i18n="tuning.apply">Применить тюнинг</button>
+            </div>
+          </div>
+
+          <div id="tuning-form">
+            <div class="grid equal-grid two-col">
+              <fieldset class="card-flex stick-tuning-card" data-stick-side="left">
+                <legend data-i18n="tuning.left_stick">Левый стик</legend>
+                <div class="curve-wrap">
+                  <svg id="curve-svg-left" class="curve-svg" viewBox="0 0 220 140" role="img" aria-label="Response curve"></svg>
+                  <div class="curve-readout num" id="curve-readout-left">IN 0% → OUT 0%</div>
+                </div>
+                <div class="slider-stack">
+                  <label class="slider-row">
+                    <span class="slider-head"><span data-i18n="tuning.inner_dz">Внутренняя мёртвая зона</span><output id="tune-l-inner-out" class="num">5%</output></span>
+                    <input type="range" id="tune-l-inner" min="0" max="30" step="1" value="5">
+                  </label>
+                  <label class="slider-row">
+                    <span class="slider-head"><span data-i18n="tuning.outer_dz">Внешняя мёртвая зона</span><output id="tune-l-outer-out" class="num">100%</output></span>
+                    <input type="range" id="tune-l-outer" min="70" max="100" step="1" value="100">
+                  </label>
+                  <label class="slider-row">
+                    <span class="slider-head"><span data-i18n="tuning.anti_dz">Анти-мёртвая зона</span><output id="tune-l-anti-out" class="num">0%</output></span>
+                    <input type="range" id="tune-l-anti" min="0" max="25" step="1" value="0">
+                  </label>
+                </div>
+                <div class="pair-fields">
+                  <label><span data-i18n="tuning.shape">Форма мёртвой зоны</span>
+                    <select id="tune-l-shape">
+                      <option value="radial" data-i18n="tuning.shape_radial">Радиальная (Круг)</option>
+                      <option value="axial" data-i18n="tuning.shape_axial">Осевая (Крест)</option>
+                    </select>
+                  </label>
+                  <label><span data-i18n="tuning.curve">Кривая отклика</span>
+                    <select id="tune-l-curve">
+                      <option value="linear" data-i18n="tuning.curve_linear">Линейная</option>
+                      <option value="precision" data-i18n="tuning.curve_precision">Точная (S-кривая)</option>
+                      <option value="aggressive" data-i18n="tuning.curve_aggressive">Агрессивная</option>
+                      <option value="custom" data-i18n="tuning.curve_custom">Своя (3 точки)</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="custom-points" id="tune-l-custom" hidden>
+                  <label><span data-i18n="tuning.pt1">Точка 1 (25%)</span><input type="range" id="tune-l-p1" min="0" max="100" step="1" value="18"></label>
+                  <label><span data-i18n="tuning.pt2">Точка 2 (55%)</span><input type="range" id="tune-l-p2" min="0" max="100" step="1" value="50"></label>
+                  <label><span data-i18n="tuning.pt3">Точка 3 (80%)</span><input type="range" id="tune-l-p3" min="0" max="100" step="1" value="85"></label>
+                </div>
+              </fieldset>
+
+              <fieldset class="card-flex stick-tuning-card" data-stick-side="right">
+                <legend data-i18n="tuning.right_stick">Правый стик</legend>
+                <div class="curve-wrap">
+                  <svg id="curve-svg-right" class="curve-svg" viewBox="0 0 220 140" role="img" aria-label="Response curve"></svg>
+                  <div class="curve-readout num" id="curve-readout-right">IN 0% → OUT 0%</div>
+                </div>
+                <div class="slider-stack">
+                  <label class="slider-row">
+                    <span class="slider-head"><span data-i18n="tuning.inner_dz">Внутренняя мёртвая зона</span><output id="tune-r-inner-out" class="num">5%</output></span>
+                    <input type="range" id="tune-r-inner" min="0" max="30" step="1" value="5">
+                  </label>
+                  <label class="slider-row">
+                    <span class="slider-head"><span data-i18n="tuning.outer_dz">Внешняя мёртвая зона</span><output id="tune-r-outer-out" class="num">100%</output></span>
+                    <input type="range" id="tune-r-outer" min="70" max="100" step="1" value="100">
+                  </label>
+                  <label class="slider-row">
+                    <span class="slider-head"><span data-i18n="tuning.anti_dz">Анти-мёртвая зона</span><output id="tune-r-anti-out" class="num">0%</output></span>
+                    <input type="range" id="tune-r-anti" min="0" max="25" step="1" value="0">
+                  </label>
+                </div>
+                <div class="pair-fields">
+                  <label><span data-i18n="tuning.shape">Форма мёртвой зоны</span>
+                    <select id="tune-r-shape">
+                      <option value="radial" data-i18n="tuning.shape_radial">Радиальная (Круг)</option>
+                      <option value="axial" data-i18n="tuning.shape_axial">Осевая (Крест)</option>
+                    </select>
+                  </label>
+                  <label><span data-i18n="tuning.curve">Кривая отклика</span>
+                    <select id="tune-r-curve">
+                      <option value="linear" data-i18n="tuning.curve_linear">Линейная</option>
+                      <option value="precision" data-i18n="tuning.curve_precision">Точная (S-кривая)</option>
+                      <option value="aggressive" data-i18n="tuning.curve_aggressive">Агрессивная</option>
+                      <option value="custom" data-i18n="tuning.curve_custom">Своя (3 точки)</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="custom-points" id="tune-r-custom" hidden>
+                  <label><span data-i18n="tuning.pt1">Точка 1 (25%)</span><input type="range" id="tune-r-p1" min="0" max="100" step="1" value="18"></label>
+                  <label><span data-i18n="tuning.pt2">Точка 2 (55%)</span><input type="range" id="tune-r-p2" min="0" max="100" step="1" value="50"></label>
+                  <label><span data-i18n="tuning.pt3">Точка 3 (80%)</span><input type="range" id="tune-r-p3" min="0" max="100" step="1" value="85"></label>
+                </div>
+              </fieldset>
+            </div>
+
+            <fieldset class="gyro-tuning-card">
+              <legend data-i18n="tuning.gyro_title">Прицеливание гироскопом (Gyro)</legend>
+              <div class="grid two-col">
+                <div class="gyro-col">
+                  <label><span data-i18n="tuning.gyro_mode">Режим вывода</span>
+                    <select id="tune-gyro-mode">
+                      <option value="off" data-i18n="tuning.gyro_off">Выключен</option>
+                      <option value="right_stick" data-i18n="tuning.gyro_stick">Гироскоп → Правый стик</option>
+                      <option value="mouse" data-i18n="tuning.gyro_mouse">Гироскоп → Мышь</option>
+                    </select>
+                  </label>
+                  <label><span data-i18n="tuning.gyro_activation">Активация</span>
+                    <select id="tune-gyro-activation">
+                      <option value="always" data-i18n="tuning.gyro_always">Всегда включён</option>
+                      <option value="hold_l2" data-i18n="tuning.gyro_hold_l2">При удержании L2</option>
+                      <option value="touch_touchpad" data-i18n="tuning.gyro_touch">При касании тачпада</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="gyro-col slider-stack">
+                  <label class="slider-row">
+                    <span class="slider-head"><span data-i18n="tuning.gyro_sens_x">Чувствительность X</span><output id="tune-gyro-sx-out" class="num">1.0</output></span>
+                    <input type="range" id="tune-gyro-sx" min="0.1" max="5.0" step="0.1" value="1.0">
+                  </label>
+                  <label class="slider-row">
+                    <span class="slider-head"><span data-i18n="tuning.gyro_sens_y">Чувствительность Y</span><output id="tune-gyro-sy-out" class="num">1.0</output></span>
+                    <input type="range" id="tune-gyro-sy" min="0.1" max="5.0" step="0.1" value="1.0">
+                  </label>
+                  <label class="slider-row">
+                    <span class="slider-head"><span data-i18n="tuning.gyro_smooth">Сглаживание</span><output id="tune-gyro-smooth-out" class="num">0.30</output></span>
+                    <input type="range" id="tune-gyro-smooth" min="0" max="0.95" step="0.05" value="0.30">
+                  </label>
+                </div>
+              </div>
+              <p class="hint field-hint" data-i18n="tuning.gyro_hint">«Гироскоп → Правый стик» и кривые стиков применяются в играх с Xbox-режимом (XInput DLL). «Гироскоп → Мышь» работает напрямую в Windows.</p>
+            </fieldset>
+
+            <fieldset id="edge-remap-card" class="edge-remap-card">
+              <legend data-i18n="edge.title">DualSense Edge · Лепестки и кнопки Fn</legend>
+              <p class="hint field-hint" data-i18n="edge.hint">Переназначьте задние лепестки (LB / RB) и функциональные кнопки (FnL / FnR) на кнопки геймпада, клавиши Windows или смену профиля.</p>
+              <div class="edge-grid" id="edge-remap-rows">
+                <div class="edge-row" data-edge-slot="back_left">
+                  <strong class="edge-slot-name" data-i18n="edge.back_left">Левый лепесток (LB)</strong>
+                  <select class="edge-kind" id="edge-back_left-kind"></select>
+                  <select class="edge-target" id="edge-back_left-target" hidden></select>
+                </div>
+                <div class="edge-row" data-edge-slot="back_right">
+                  <strong class="edge-slot-name" data-i18n="edge.back_right">Правый лепесток (RB)</strong>
+                  <select class="edge-kind" id="edge-back_right-kind"></select>
+                  <select class="edge-target" id="edge-back_right-target" hidden></select>
+                </div>
+                <div class="edge-row" data-edge-slot="fn1">
+                  <strong class="edge-slot-name" data-i18n="edge.fn1">Левая кнопка Fn (FnL)</strong>
+                  <select class="edge-kind" id="edge-fn1-kind"></select>
+                  <select class="edge-target" id="edge-fn1-target" hidden></select>
+                </div>
+                <div class="edge-row" data-edge-slot="fn2">
+                  <strong class="edge-slot-name" data-i18n="edge.fn2">Правая кнопка Fn (FnR)</strong>
+                  <select class="edge-kind" id="edge-fn2-kind"></select>
+                  <select class="edge-target" id="edge-fn2-target" hidden></select>
+                </div>
+              </div>
+            </fieldset>
+          </div>
         </section>
 
         <!-- ==================== ПРОФИЛИ ==================== -->
@@ -342,6 +578,7 @@
               <p id="profiles-active" class="subtitle active-profile-line"></p>
             </div>
             <div class="row">
+              <button type="button" id="profiles-starters" data-i18n="profiles.load_starters">Стартовые пресеты</button>
               <button type="button" id="profiles-import" data-i18n="profiles.import">Импорт…</button>
               <button type="button" id="profiles-export" data-i18n="profiles.export">Экспорт…</button>
               <button type="button" id="profile-none" data-i18n="profiles.none_btn">Без профиля</button>
@@ -376,6 +613,11 @@
               <label><span data-i18n="profiles.name">Название</span> <input type="text" id="profile-name" maxlength="40" autocomplete="off" placeholder="Например, Шутеры" data-i18n-ph="profiles.name_ph"></label>
               <label><span data-i18n="profiles.apps">Программы (имена exe, по одному в строке)</span>
                 <textarea id="profile-apps" rows="3" spellcheck="false" placeholder="game.exe"></textarea>
+                <div class="inline-picker-row">
+                  <select id="profile-running" aria-label="Select from running apps"></select>
+                  <button type="button" id="profile-running-add" data-i18n="profiles.add_running">Добавить</button>
+                  <button type="button" id="profile-running-refresh" class="ghost" data-i18n="profiles.refresh_running">Обновить</button>
+                </div>
                 <span class="field-hint" data-i18n="profiles.apps_hint">Профиль включится автоматически, когда активно одно из этих окон (включая игры Xbox Game Pass / UWP).</span>
               </label>
               <label class="check" id="profile-keep-row" hidden><input type="checkbox" id="profile-keep"> <span id="profile-keep-text"></span></label>
@@ -386,6 +628,10 @@
                   <label class="check"><input type="checkbox" value="player_leds" checked><span data-i18n="profiles.part_leds">Индикаторы игрока</span></label>
                   <label class="check"><input type="checkbox" value="left_trigger" checked><span data-i18n="profiles.part_left">Левый триггер</span></label>
                   <label class="check"><input type="checkbox" value="right_trigger" checked><span data-i18n="profiles.part_right">Правый триггер</span></label>
+                  <label class="check"><input type="checkbox" value="tuning" checked><span data-i18n="profiles.part_tuning">Стики и гироскоп</span></label>
+                  <label class="check"><input type="checkbox" value="smart_reload" checked><span data-i18n="profiles.part_smart_reload">Smart Reload</span></label>
+                  <label class="check"><input type="checkbox" value="native_passthrough" checked><span data-i18n="profiles.part_passthrough">Native Passthrough</span></label>
+                  <label class="check"><input type="checkbox" value="audio_haptics" checked><span data-i18n="profiles.part_haptics">USB Audio Haptics</span></label>
                 </div>
               </fieldset>
               <p id="profile-preview" class="hint preview-note"></p>
@@ -537,85 +783,106 @@
           </div>
 
           <div class="settings-grid">
-            <div class="settings-col">
-              <fieldset>
-                <legend data-i18n="settings.lang_card">Язык интерфейса</legend>
-                <label><span data-i18n="settings.lang_label">Язык</span>
-                  <select id="lang-select">
-                    <option value="en">English</option>
-                    <option value="ru">Русский</option>
-                    <option value="uk">Українська</option>
-                    <option value="zh">简体中文</option>
-                    <option value="es">Español</option>
-                  </select>
+            <fieldset class="card-flex">
+              <legend data-i18n="settings.lang_card">Язык интерфейса</legend>
+              <label><span data-i18n="settings.lang_label">Язык</span>
+                <select id="lang-select">
+                  <option value="en">English</option>
+                  <option value="de">Deutsch</option>
+                  <option value="ru">Русский</option>
+                  <option value="uk">Українська</option>
+                  <option value="zh">简体中文</option>
+                  <option value="es">Español</option>
+                </select>
+              </label>
+            </fieldset>
+
+            <fieldset id="battery-form" class="card-flex">
+              <legend data-i18n="settings.battery_card">Уведомление о низком заряде</legend>
+              <div class="inline-action">
+                <label><span data-i18n="settings.battery_label">Порог, % (0 выключает)</span>
+                  <input type="number" id="battery" min="0" max="100" step="1" value="20">
                 </label>
-              </fieldset>
+                <button type="button" id="battery-save" data-i18n="settings.battery_save">Сохранить порог</button>
+              </div>
+            </fieldset>
 
-              <fieldset>
-                <legend data-i18n="settings.bt_card">Bluetooth</legend>
-                <label class="toggle"><input type="checkbox" id="full-bt"><span data-i18n="settings.bt_full">Полный режим Bluetooth</span></label>
-                <p class="hint field-hint" data-i18n="settings.bt_hint">Без него по Bluetooth работают только кнопки, стики и триггеры.</p>
-                <div id="full-bt-confirm" class="banner warn" role="group" aria-labelledby="full-bt-warning" hidden>
-                  <p id="full-bt-warning" data-i18n="settings.bt_warn">DirectInput в других программах может перестать работать до выключения геймпада.</p>
-                  <div class="row">
-                    <button type="button" id="full-bt-yes" class="primary" aria-describedby="full-bt-warning" data-i18n="settings.bt_yes">Включить полный режим</button>
-                    <button type="button" id="full-bt-no" data-i18n="btn.cancel">Отмена</button>
-                  </div>
+            <fieldset class="card-flex">
+              <legend data-i18n="settings.app_card">Программа</legend>
+              <div class="toggle-stack">
+                <label class="toggle"><input type="checkbox" id="mic"><span data-i18n="settings.mic">Кнопка микрофона переключает микрофон Windows</span></label>
+                <label class="toggle"><input type="checkbox" id="minimize-to-tray" checked><span data-i18n="settings.minimize_tray">Сворачивать в трей при закрытии (выгружает WebView2)</span></label>
+                <label class="toggle"><input type="checkbox" id="autostart"><span data-i18n="settings.autostart">Запускать вместе с Windows</span></label>
+                <label class="toggle"><input type="checkbox" id="start-menu-shortcut"><span data-i18n="settings.start_menu">Добавить в меню «Пуск» и поиск Windows</span></label>
+              </div>
+            </fieldset>
+
+            <fieldset id="udp-form" class="card-flex">
+              <legend data-i18n="settings.udp_card">Локальный UDP Telemetry API (Уровень 2)</legend>
+              <label class="toggle"><input type="checkbox" id="udp-enabled"><span data-i18n="settings.udp_enable">Слушать JSON-пакеты на 127.0.0.1</span></label>
+              <div class="inline-action">
+                <label><span data-i18n="settings.udp_port">Порт (1024–65535)</span>
+                  <input type="number" id="udp-port" min="1024" max="65535" step="1" value="6969">
+                </label>
+                <button type="button" id="udp-save" data-i18n="btn.save">Сохранить</button>
+              </div>
+              <p class="hint field-hint" data-i18n="settings.udp_hint">Для модов и телеметрии (динамические L2/R2 и подсветка). Формат описан в docs/UDP_API.md.</p>
+            </fieldset>
+
+            <fieldset class="card-flex">
+              <legend data-i18n="settings.bt_card">Bluetooth</legend>
+              <label class="toggle"><input type="checkbox" id="full-bt"><span data-i18n="settings.bt_full">Полный режим Bluetooth</span></label>
+              <p class="hint field-hint" data-i18n="settings.bt_hint">Без него по Bluetooth работают только кнопки, стики и триггеры.</p>
+              <div id="full-bt-confirm" class="banner warn" role="group" aria-labelledby="full-bt-warning" hidden>
+                <p id="full-bt-warning" data-i18n="settings.bt_warn">DirectInput в других программах может перестать работать до выключения геймпада.</p>
+                <div class="row">
+                  <button type="button" id="full-bt-yes" class="primary" aria-describedby="full-bt-warning" data-i18n="settings.bt_yes">Включить полный режим</button>
+                  <button type="button" id="full-bt-no" data-i18n="btn.cancel">Отмена</button>
                 </div>
-              </fieldset>
+              </div>
+            </fieldset>
 
-              <fieldset id="battery-form">
-                <legend data-i18n="settings.battery_card">Уведомление о низком заряде</legend>
-                <div class="inline-action">
-                  <label><span data-i18n="settings.battery_label">Порог, % (0 выключает)</span>
-                    <input type="number" id="battery" min="0" max="100" step="1" value="20">
-                  </label>
-                  <button type="button" id="battery-save" data-i18n="settings.battery_save">Сохранить порог</button>
-                </div>
-              </fieldset>
+            <fieldset class="card-flex">
+              <legend data-i18n="settings.power_card">Выключить геймпад</legend>
+              <p id="power-empty" class="hint" data-i18n="settings.power_empty">Нет подключённых геймпадов.</p>
+              <ul id="power" class="plain power-list"></ul>
+            </fieldset>
 
-              <fieldset>
-                <legend data-i18n="settings.app_card">Программа</legend>
-                <div class="toggle-stack">
-                  <label class="toggle"><input type="checkbox" id="mic"><span data-i18n="settings.mic">Кнопка микрофона переключает микрофон Windows</span></label>
-                  <label class="toggle"><input type="checkbox" id="autostart"><span data-i18n="settings.autostart">Запускать вместе с Windows</span></label>
-                </div>
-              </fieldset>
-            </div>
-
-            <div class="settings-col">
-              <fieldset>
-                <legend data-i18n="settings.power_card">Выключить геймпад</legend>
-                <p id="power-empty" class="hint" data-i18n="settings.power_empty">Нет подключённых геймпадов.</p>
-                <ul id="power" class="plain power-list"></ul>
-              </fieldset>
-
-              <fieldset>
-                <legend data-i18n="settings.daemon_card">Фоновая программа</legend>
-                <p class="hint field-hint" data-i18n="settings.daemon_hint">Закрытие окна её не останавливает. При выходе из неё эффекты выключаются.</p>
+            <fieldset class="settings-span">
+              <legend data-i18n="settings.daemon_card">Фоновая программа и сброс</legend>
+              <p class="hint field-hint" data-i18n="settings.daemon_hint">Закрытие окна её не останавливает. При выходе из неё эффекты выключаются.</p>
+              <div class="row settings-actions-row">
                 <button type="button" id="shutdown" class="danger-soft" data-i18n="settings.shutdown">Выйти из фоновой программы</button>
-              </fieldset>
-
-              <fieldset class="about-card">
-                <legend data-i18n="settings.about_card">О программе</legend>
-                <p id="about-version" class="about-title">PadLite 1.0.1</p>
-                <p class="hint field-hint" data-i18n="settings.about_desc">Бесплатная открытая утилита для DualSense без драйверов ядра и прав администратора (лицензия MIT). Не связана с Sony; DualSense и PlayStation — товарные знаки Sony.</p>
-                <div class="support-box">
-                  <div class="support-copy">
-                    <strong data-i18n="settings.support_title">Поддержать автора</strong>
-                    <span class="hint" data-i18n="settings.support_desc">PadLite бесплатен и открыт под MIT — поддержка помогает развивать проект.</span>
-                  </div>
-                  <button type="button" id="support-author" class="support-btn" data-support-url="https://ko-fi.com/V0K22BGZ58" title="ko-fi.com/V0K22BGZ58">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path class="kofi-cup" d="M4 6.5h12.2a1 1 0 011 1v.8h1.3a3.5 3.5 0 010 7h-1.4a5.5 5.5 0 01-5.4 4.2H8.5A5.5 5.5 0 013 14V7.5a1 1 0 011-1zm13.2 3.3v3.9h1.3a1.95 1.95 0 000-3.9h-1.3z"/>
-                      <path class="kofi-heart" d="M10.1 15.8l-.6-.55C7.6 13.5 6.4 12.4 6.4 11.05A1.85 1.85 0 018.25 9.2c.65 0 1.25.32 1.85.88.6-.56 1.2-.88 1.85-.88a1.85 1.85 0 011.85 1.85c0 1.35-1.2 2.45-3.1 4.2l-.6.55z"/>
-                    </svg>
-                    <span data-i18n="side.support">Поддержать</span>
-                    <span class="support-badge">Ko-fi</span>
-                  </button>
+                <button type="button" id="reset-all" class="ghost" data-i18n="settings.reset_all">Сбросить все настройки и пресеты</button>
+              </div>
+              <div id="reset-all-confirm" class="banner warn reset-confirm" role="group" aria-labelledby="reset-all-warning" hidden>
+                <p id="reset-all-warning" data-i18n="settings.reset_all_warn">Все настройки, привязки и пользовательские профили будут сброшены к значениям по умолчанию (4 стартовых пресета будут восстановлены).</p>
+                <div class="row">
+                  <button type="button" id="reset-all-yes" class="danger-soft" aria-describedby="reset-all-warning" data-i18n="settings.reset_all_yes">Сбросить всё</button>
+                  <button type="button" id="reset-all-no" data-i18n="btn.cancel">Отмена</button>
                 </div>
-              </fieldset>
-            </div>
+              </div>
+            </fieldset>
+
+            <fieldset class="about-card settings-span">
+              <legend data-i18n="settings.about_card">О программе и лицензия</legend>
+              <p id="about-version" class="about-title">PadLite 1.1.0</p>
+              <p class="hint field-hint" data-i18n="settings.about_desc">Бесплатная открытая утилита для DualSense без драйверов ядра и прав администратора (лицензия MIT). Не связана с Sony; DualSense и PlayStation — товарные знаки Sony.</p>
+              <div class="support-box">
+                <div class="support-copy">
+                  <strong data-i18n="settings.support_title">Поддержать автора</strong>
+                  <span class="hint" data-i18n="settings.support_desc">PadLite бесплатен и открыт под MIT — поддержка помогает развивать проект.</span>
+                </div>
+                <button type="button" id="support-author" class="support-btn" data-support-url="https://ko-fi.com/V0K22BGZ58" title="ko-fi.com/V0K22BGZ58">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path class="kofi-cup" d="M4 6.5h12.2a1 1 0 011 1v.8h1.3a3.5 3.5 0 010 7h-1.4a5.5 5.5 0 01-5.4 4.2H8.5A5.5 5.5 0 013 14V7.5a1 1 0 011-1zm13.2 3.3v3.9h1.3a1.95 1.95 0 000-3.9h-1.3z"/>
+                    <path class="kofi-heart" d="M10.1 15.8l-.6-.55C7.6 13.5 6.4 12.4 6.4 11.05A1.85 1.85 0 018.25 9.2c.65 0 1.25.32 1.85.88.6-.56 1.2-.88 1.85-.88a1.85 1.85 0 011.85 1.85c0 1.35-1.2 2.45-3.1 4.2l-.6.55z"/>
+                  </svg>
+                  <span data-i18n="side.support">Поддержать</span>
+                  <span class="support-badge">Ko-fi</span>
+                </button>
+              </div>
+            </fieldset>
           </div>
         </section>
       </div>
@@ -627,5 +894,6 @@
   <script src="pad.js"></script>
   <script src="app.js"></script>
   <script src="tools.js"></script>
+  <script src="tuning.js"></script>
 </body>
 </html>

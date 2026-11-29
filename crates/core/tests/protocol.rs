@@ -67,6 +67,9 @@ fn every_body() -> Vec<(Value, RequestBody)> {
                 autostart: Some(true),
                 auto_switch: None,
                 mouse: None,
+                minimize_to_tray: None,
+                udp_enabled: None,
+                udp_port: None,
             },
         ),
         (
@@ -110,6 +113,9 @@ fn optional_fields_have_defaults() {
                 autostart: None,
                 auto_switch: None,
                 mouse: None,
+                minimize_to_tray: None,
+                udp_enabled: None,
+                udp_port: None,
             }
         ))
     );
@@ -345,6 +351,8 @@ fn pad() -> PadState {
         full: false,
         battery_percent: Some(45),
         charging: "not_charging".into(),
+        verified: false,
+        capabilities: padlite_core::Model::DualSenseEdge.capabilities(),
     }
 }
 
@@ -401,13 +409,17 @@ fn state_line() {
         auto_profile: None,
         problems: Vec::new(),
         mouse_paused: false,
+        haptics_status: "off".into(),
     });
     assert_eq!(j["type"], "state");
-    assert_eq!(
-        j["pads"],
-        json!([{"id":1,"model":"dualsense-edge","bus":"bt","full":false,
-                "battery_percent":45,"charging":"not_charging"}])
-    );
+    assert_eq!(j["pads"][0]["id"], 1);
+    assert_eq!(j["pads"][0]["model"], "dualsense-edge");
+    assert_eq!(j["pads"][0]["bus"], "bt");
+    assert_eq!(j["pads"][0]["full"], false);
+    assert_eq!(j["pads"][0]["battery_percent"], 45);
+    assert_eq!(j["pads"][0]["charging"], "not_charging");
+    assert_eq!(j["pads"][0]["verified"], false);
+    assert_eq!(j["pads"][0]["capabilities"]["extra_buttons"], true);
     let mut config = j["config"].as_object().unwrap().clone();
     // поля волны 5 проверяются в auto_profiles.rs
     assert_eq!(config.remove("auto_switch"), Some(json!(true)));
@@ -418,6 +430,9 @@ fn state_line() {
         .remove("active_profile")
         .unwrap_or_default()
         .is_null());
+    assert_eq!(config.remove("minimize_to_tray"), Some(json!(true)));
+    assert_eq!(config.remove("udp_enabled"), Some(json!(false)));
+    assert_eq!(config.remove("udp_port"), Some(json!(6969)));
     assert_eq!(
         Value::Object(config),
         json!({"full_bluetooth":true,"low_battery_percent":30,"mic_button":false,"settings":{}})

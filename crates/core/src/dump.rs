@@ -13,10 +13,7 @@ pub fn dump_header(bus: Bus, model: Model) -> String {
         Bus::Usb => "usb",
         Bus::Bluetooth => "bt",
     };
-    let model = match model {
-        Model::DualSense => "dualsense",
-        Model::DualSenseEdge => "dualsense-edge",
-    };
+    let model = model.slug();
     format!("# padlite-dump v1 bus={bus} model={model}")
 }
 

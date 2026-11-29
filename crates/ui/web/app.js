@@ -209,9 +209,10 @@ async function startDaemon() {
   }
 }
 
-/** Ввод нужен в разделах «Обзор» (живая модель) и «Тест ввода» несвёрнутого окна. */
+/** Ввод нужен в разделах «Обзор», «Тест ввода» и «Тюнинг» (живой график стиков) несвёрнутого окна. */
 function wantsInput() {
-  return (section === "check" || section === "overview") && !minimized && !document.hidden;
+  return (section === "check" || section === "overview" || section === "tuning")
+    && !minimized && !document.hidden;
 }
 
 /** Приводит подписку к открытому разделу. Запросы идут строго по одному:
@@ -302,7 +303,16 @@ function applied(done) {
   };
 }
 const busName = (bus) => (bus === "usb" ? "USB" : "Bluetooth");
-const modelName = (model) => (model === "dualsense-edge" ? "DualSense Edge" : "DualSense");
+function modelName(model) {
+  switch (model) {
+    case "dualsense": return "DualSense";
+    case "dualsense-edge": return "DualSense Edge";
+    case "dualshock4": return "DualShock 4";
+    case "switch-pro": return "Switch Pro";
+    case "generic-hid": return t("pad.generic_hid");
+    default: return "DualSense";
+  }
+}
 
 function batteryText(pad) {
   if (!pad.full) return t("pad.charge_compat");
@@ -349,6 +359,9 @@ function render() {
       make("span", busName(pad.bus), "tag"),
       make("span", pad.full ? t("pad.all_features") : t("pad.compat"), pad.full ? "tag good" : "tag warn"),
     );
+    if (pad.verified === false) {
+      tags.append(make("span", t("exp.pill"), "tag exp"));
+    }
     card.append(
       make("h3", `#${pad.id} ${modelName(pad.model)}`),
       tags,
@@ -717,7 +730,7 @@ $("light-reset").addEventListener("click", () => {
 
 const ledsForm = form($("leds-form"), () => {
   const leds = effective().player_leds;
-  if (leds !== undefined) $("leds").value = String(leds);
+  $("leds").value = leds !== undefined ? String(leds) : "0";
 });
 for (const item of [lightForm, ledsForm]) {
   // после обработчиков самой формы: они помечают её изменённой
@@ -1042,10 +1055,14 @@ function renderNow() {
 
 function summary(settings) {
   const parts = [];
+  if (settings.native_passthrough) parts.push(t("profiles.sum_passthrough"));
   if (settings.light) parts.push(t("profiles.sum_light", { v: lightText(settings.light) }));
   if (settings.player_leds !== undefined) parts.push(t("profiles.sum_leds", { v: ledsText(settings.player_leds) }));
   if (settings.left_trigger) parts.push(t("profiles.sum_left", { v: triggerText(settings.left_trigger) }));
   if (settings.right_trigger) parts.push(t("profiles.sum_right", { v: triggerText(settings.right_trigger) }));
+  if (settings.tuning) parts.push(t("profiles.sum_tuning"));
+  if (settings.smart_reload && settings.smart_reload.enabled) parts.push(t("profiles.sum_smart_reload"));
+  if (settings.audio_haptics && settings.audio_haptics.enabled) parts.push(t("profiles.sum_haptics"));
   return parts.join("; ") || t("profiles.summary_empty");
 }
 
@@ -1177,6 +1194,59 @@ function profileCard(profile) {
     updateProfileForm();
     $("profile-name").focus();
   });
+  const duplicate = profileButton(t("profiles.duplicate"), profile, "duplicate");
+  duplicate.addEventListener("click", () =>
+    act({ type: "duplicate_profile", name: profile.name }, t("profiles.duplicated")));
+  const renameBox = make("div", undefined, "rename-inline");
+  renameBox.hidden = true;
+  const renameInput = make("input");
+  renameInput.type = "text";
+  renameInput.maxLength = 40;
+  renameInput.value = profile.name;
+  const renameOk = make("button", t("btn.save"), "primary");
+  renameOk.type = "button";
+  const renameCancel = make("button", t("btn.cancel"), "ghost");
+  renameCancel.type = "button";
+  const submitRename = async () => {
+    const next = renameInput.value.trim();
+    if (!next || next === profile.name) {
+      renameBox.hidden = true;
+      return;
+    }
+    if (await act({ type: "rename_profile", old_name: profile.name, new_name: next }, t("profiles.renamed"))) {
+      renameBox.hidden = true;
+    }
+  };
+  renameOk.addEventListener("click", submitRename);
+  renameInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") submitRename();
+    if (event.key === "Escape") renameBox.hidden = true;
+  });
+  renameCancel.addEventListener("click", () => { renameBox.hidden = true; });
+  renameBox.append(renameInput, renameOk, renameCancel);
+
+  const renameBtn = profileButton(t("profiles.rename"), profile, "rename");
+  renameBtn.addEventListener("click", () => {
+    renameBox.hidden = !renameBox.hidden;
+    if (!renameBox.hidden) {
+      renameInput.value = profile.name;
+      renameInput.focus();
+      renameInput.select();
+    }
+  });
+  const exportOne = profileButton(t("profiles.export_one"), profile, "export_one");
+  exportOne.addEventListener("click", async () => {
+    try {
+      const saved = await bridge.exportProfileOne({
+        name: profile.name,
+        settings: profile.settings,
+        apps: profile.apps,
+      });
+      if (saved) setText($("status"), t("profiles.exported"));
+    } catch (error) {
+      showError(String(error.message || error));
+    }
+  });
   const remove = profileButton(t("btn.delete"), profile, "delete");
   confirmButton(remove, () => t("profiles.confirm_delete", { name: profile.name }), async () => {
     const at = [...$("profiles").children].indexOf(card);
@@ -1187,8 +1257,8 @@ function profileCard(profile) {
     restoreFocus(remove, next ? next.querySelector("button") : $("profile-name"));
   });
   const row = make("div", undefined, "row");
-  row.append(activate, edit, remove);
-  card.append(row);
+  row.append(activate, edit, duplicate, renameBtn, exportOne, remove);
+  card.append(renameBox, row);
   return card;
 }
 
@@ -1345,18 +1415,27 @@ const configure = (change) => ({
   low_battery_percent: null,
   mic_button: null,
   autostart: null,
+  minimize_to_tray: null,
+  udp_enabled: null,
+  udp_port: null,
   ...change,
 });
 
 function renderSettings() {
   const { config, pads } = state;
+  const minTray = config.minimize_to_tray !== false;
+  if (typeof bridge.setCloseToTray === "function") {
+    bridge.setCloseToTray(minTray);
+  }
   const toggles = [
     ["full-bt", config.full_bluetooth],
     ["mic", config.mic_button],
+    ["minimize-to-tray", minTray],
     ["autostart", state.autostart],
   ];
   for (const [id, on] of toggles) {
     const box = $(id);
+    if (!box) continue;
     const asking = id === "full-bt" && !$("full-bt-confirm").hidden;
     if (!box.dataset.busy && !asking) box.checked = on;
   }
@@ -1404,9 +1483,15 @@ $("full-bt-no").addEventListener("click", () => {
   $("full-bt").checked = false;
   $("full-bt").focus();
 });
-for (const [id, key] of [["mic", "mic_button"], ["autostart", "autostart"]]) {
-  $(id).addEventListener("change", (event) =>
-    act(configure({ [key]: event.target.checked }), t("status.saved"), event.target));
+for (const [id, key] of [
+  ["mic", "mic_button"],
+  ["minimize-to-tray", "minimize_to_tray"],
+  ["autostart", "autostart"],
+]) {
+  if ($(id)) {
+    $(id).addEventListener("change", (event) =>
+      act(configure({ [key]: event.target.checked }), t("status.saved"), event.target));
+  }
 }
 
 const batteryForm = form($("battery-form"), () => {
@@ -1545,9 +1630,14 @@ if ($("support-author")) {
   });
 }
 
+function calloutLabel(key) {
+  return t(`callout.${key}`);
+}
+
 i18n.onChange(() => {
   updateButtonChips();
   overviewView.setPartLabels(partLabel);
+  overviewView.setCalloutLabels(calloutLabel);
   setText($("part-info"), t("overview.part_hint"));
   triggers.forEach((tr) => tr.relabel());
   if (state) {
@@ -1561,6 +1651,7 @@ i18n.onChange(() => {
 // Применяем сохранённый/системный язык сразу при загрузке
 i18n.applyDom();
 updateButtonChips();
+overviewView.setCalloutLabels(calloutLabel);
 
 (async () => {
   try {

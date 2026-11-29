@@ -13,6 +13,8 @@ mod console;
 mod error;
 mod events;
 #[cfg(feature = "mic")]
+mod haptics;
+#[cfg(feature = "mic")]
 mod mic;
 mod notify;
 mod retry;
@@ -28,8 +30,8 @@ use std::time::{Duration, Instant};
 
 use hidapi::{BusType, HidApi, HidDevice};
 use padlite_core::{
-    bt_power_off_report, build_output, identify, rumble_mode, Bus, Calibration, Mac, Model,
-    OutputCommand, RumbleMode, VENDOR_ID,
+    bt_power_off_report, build_output_for, identify_hid, rumble_mode, Bus, Calibration, Mac, Model,
+    OutputCommand, RumbleMode,
 };
 use windows_sys::Win32::System::IO::CancelSynchronousIo;
 
@@ -38,6 +40,8 @@ pub use bluetooth::disconnect as bluetooth_disconnect;
 pub use console::{on_exit, ExitGuard};
 pub use error::DeviceError;
 pub use events::{channel, Events, Incoming};
+#[cfg(feature = "mic")]
+pub use haptics::{AudioHaptics, HapticsTarget};
 #[cfg(feature = "mic")]
 pub use mic::Mic;
 pub use notify::Watcher;
@@ -121,15 +125,26 @@ impl Hid {
 
     pub fn scan(&mut self) -> Result<Scan, DeviceError> {
         self.api.reset_devices()?;
-        self.api.add_devices(VENDOR_ID, 0)?;
+        // Перечисляем все HID-устройства (DualSense, DualSense Edge, DualShock 4, Switch Pro, Generic HID).
+        self.api.add_devices(0, 0)?;
         let mut scan = Scan {
             devices: Vec::new(),
             unknown_bus: 0,
         };
         for info in self.api.device_list() {
-            let Some(model) = identify(info.vendor_id(), info.product_id()) else {
+            let Some(model) = identify_hid(
+                info.vendor_id(),
+                info.product_id(),
+                info.usage_page(),
+                info.usage(),
+            ) else {
                 continue;
             };
+            // У некоторых контроллеров есть несколько HID-коллекций (например, аудио/тачпад/vendor);
+            // для известных берём только коллекцию Gamepad/Joystick (или если usage_page == 0x01).
+            if info.usage_page() != 0x01 || !matches!(info.usage(), 0x04 | 0x05) {
+                continue;
+            }
             let bus = match info.bus_type() {
                 BusType::Usb => Bus::Usb,
                 BusType::Bluetooth => Bus::Bluetooth,
@@ -160,6 +175,7 @@ impl Hid {
     pub fn writer(&self, device: &Device) -> Result<Writer, DeviceError> {
         Ok(Writer {
             handle: self.open_retrying(&device.path)?,
+            model: device.model,
             bus: device.bus,
             seq: 0,
         })
@@ -197,6 +213,9 @@ impl Hid {
         device: &Device,
         until: Option<Instant>,
     ) -> Result<Option<Mac>, DeviceError> {
+        if !device.model.is_dualsense_family() {
+            return Ok(device.serial_mac);
+        }
         match device.bus {
             Bus::Bluetooth => Ok(device.serial_mac),
             Bus::Usb => self
@@ -210,6 +229,11 @@ impl Hid {
     /// Feature `0x05`. По Bluetooth переводит геймпад в полный режим: вызывать только
     /// если отчёты `0x31` уже идут или пользователь включил полный режим.
     pub fn calibration_report(&self, device: &Device) -> Result<Vec<u8>, DeviceError> {
+        if !device.model.is_dualsense_family() {
+            return Err(DeviceError::Other(
+                "калибровка feature 0x05 только для DualSense".into(),
+            ));
+        }
         let bus = device.bus;
         self.feature(device, 0x05, 41, None, |r| {
             Calibration::from_feature(r, bus).is_ok()
@@ -219,6 +243,11 @@ impl Hid {
     /// Feature `0x20` (прошивка). По Bluetooth переводит геймпад в полный режим,
     /// как и [`Hid::calibration_report`].
     pub fn firmware_report(&self, device: &Device) -> Result<Vec<u8>, DeviceError> {
+        if !device.model.is_dualsense_family() {
+            return Err(DeviceError::Other(
+                "прошивка feature 0x20 только для DualSense".into(),
+            ));
+        }
         self.feature(device, 0x20, 64, None, |r| r.len() >= 46 && r[0] == 0x20)
     }
 
@@ -227,7 +256,7 @@ impl Hid {
     /// возвращается причина: на железе по USB ответ не пришёл, а старый режим
     /// вибрировал неправильно; прошивки без v2 выпущены давно.
     pub fn rumble_mode(&self, device: &Device) -> (RumbleMode, Option<DeviceError>) {
-        if device.model == Model::DualSenseEdge {
+        if device.model == Model::DualSenseEdge || !device.model.is_dualsense_family() {
             return (rumble_mode(device.model, None), None);
         }
         match self.firmware_report(device) {
@@ -336,6 +365,7 @@ fn probe_read_write(path: &CStr) -> io::Result<File> {
 /// запись, не уложившуюся в срок, а следующая заняла бы ту же структуру `OVERLAPPED`.
 pub struct Writer {
     handle: HidDevice,
+    model: Model,
     bus: Bus,
     /// Номер отчёта по Bluetooth, 0..15 по кругу.
     seq: u8,
@@ -343,8 +373,11 @@ pub struct Writer {
 
 impl Writer {
     pub fn send(&mut self, command: &OutputCommand) -> Result<(), DeviceError> {
-        let report = build_output(command, self.bus, self.seq)
-            .map_err(|_| DeviceError::Other("значение эффекта вне диапазона".into()))?;
+        let Some(report) = build_output_for(self.model, command, self.bus, self.seq)
+            .map_err(|_| DeviceError::Other("значение эффекта вне диапазона".into()))?
+        else {
+            return Ok(());
+        };
         self.seq = (self.seq + 1) & 0x0F;
         self.handle.write(&report)?;
         Ok(())

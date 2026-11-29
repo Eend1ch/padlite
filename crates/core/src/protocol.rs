@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Config, InputView, MouseMap, Profile, SettingField, Settings};
+use crate::{Config, ControllerCapabilities, InputView, MouseMap, Profile, SettingField, Settings};
 
 /// Имя общее на весь компьютер: daemon одновременно работает только в одном сеансе
 /// Windows (SPEC, «Интерфейсы волны 3»).
@@ -38,6 +38,7 @@ pub struct Request {
     pub body: RequestBody,
 }
 
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum RequestBody {
@@ -68,6 +69,12 @@ pub enum RequestBody {
         auto_switch: Option<bool>,
         #[serde(default)]
         mouse: Option<MouseMap>,
+        #[serde(default)]
+        minimize_to_tray: Option<bool>,
+        #[serde(default)]
+        udp_enabled: Option<bool>,
+        #[serde(default)]
+        udp_port: Option<u16>,
     },
     PowerOff {
         pad: u32,
@@ -79,12 +86,22 @@ pub enum RequestBody {
     DeleteProfile {
         name: String,
     },
+    RenameProfile {
+        old_name: String,
+        new_name: String,
+    },
+    DuplicateProfile {
+        name: String,
+    },
+    LoadStarterProfiles,
     ActivateProfile {
         name: Option<String>,
     },
     ImportProfiles {
         profiles: Vec<Profile>,
     },
+    /// Полный сброс всех настроек и пресетов к заводским значениям по умолчанию.
+    ResetAll,
 }
 
 impl Request {
@@ -122,6 +139,7 @@ pub fn parse_request(line: &str) -> Result<Request, ProtocolError> {
     serde_json::from_value(value).map_err(|_| ProtocolError::BadJson)
 }
 
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
@@ -138,6 +156,9 @@ pub enum ServerMessage {
         problems: Vec<String>,
         #[serde(default)]
         mouse_paused: bool,
+        /// Статус движка USB Audio Haptics ("off", "active", "usb_required", "feedback_loop_guard", …).
+        #[serde(default)]
+        haptics_status: String,
     },
     Input {
         v: u32,
@@ -179,7 +200,7 @@ impl ServerMessage {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PadState {
     pub id: u32,
-    /// "dualsense" или "dualsense-edge".
+    /// "dualsense", "dualsense-edge", "dualshock4", "switch-pro" или "generic-hid".
     pub model: String,
     /// "usb" или "bt".
     pub bus: String,
@@ -188,4 +209,10 @@ pub struct PadState {
     pub battery_percent: Option<u8>,
     /// "discharging", "charging", "full", "not_charging", "error", "unknown".
     pub charging: String,
+    /// `true` только для аппаратно проверенных моделей (DualSense).
+    #[serde(default)]
+    pub verified: bool,
+    /// Карта поддерживаемых аппаратных функций для адаптации интерфейса.
+    #[serde(default)]
+    pub capabilities: ControllerCapabilities,
 }

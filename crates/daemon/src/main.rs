@@ -37,6 +37,7 @@ mod monitor;
 mod mouse;
 mod store;
 mod tray;
+mod udp;
 
 /// Сколько дать pipe на отправку ответа на `shutdown`, прежде чем отключить клиентов.
 const REPLY_TIME: Duration = Duration::from_millis(200);

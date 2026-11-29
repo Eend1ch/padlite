@@ -1,9 +1,13 @@
 //! То, что переживает перезапуск: `config.json` и значение автозапуска.
 
+use std::collections::HashSet;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use padlite_core::{autostart_command, Config};
+use padlite_core::{
+    autostart_command, export_profile, import_profiles, starter_profiles, Config, ControllerTuning,
+    Profile,
+};
 use padlite_daemon::autostart::{self, RUN_KEY};
 
 const AUTOSTART_NAME: &str = "PadLite";
@@ -74,7 +78,63 @@ impl Store {
         }
     }
 
+    /// True, если `config.json` ещё не существует (первый запуск).
+    pub fn is_first_run(&self) -> bool {
+        self.path.as_ref().is_some_and(|p| !p.exists())
+    }
+
+    /// Предзаполняет 4 встроенных стартовых пресета при первом запуске и сохраняет их.
+    pub fn seed_starter_profiles(&self, config: &mut Config) {
+        if config.profiles.is_empty() {
+            for profile in starter_profiles() {
+                let _ = config.save_profile(profile);
+            }
+            let _ = self.save(config);
+        }
+    }
+
+    /// Папка `%APPDATA%\PadLite\profiles`.
+    fn profiles_dir(&self) -> Option<PathBuf> {
+        Some(self.path.as_ref()?.parent()?.join("profiles"))
+    }
+
+    /// Подхватывает вручную положенные пользователем `.json` файлы из папки `profiles/`.
+    pub fn load_external_profiles(&self, config: &mut Config) {
+        let Some(dir) = self.profiles_dir() else {
+            return;
+        };
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        let mut changed = false;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let Ok(profiles) = import_profiles(&text) else {
+                continue;
+            };
+            for profile in profiles {
+                let exists = config
+                    .profiles
+                    .iter()
+                    .any(|p| p.name.eq_ignore_ascii_case(profile.name.trim()));
+                if !exists && config.save_profile(profile).is_ok() {
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            let _ = self.save(config);
+        }
+    }
+
     /// Через временный файл: обрыв записи не портит прежние настройки.
+    /// Дополнительно синхронизирует читаемые `.json` файлы в подпапке `profiles/`.
     pub fn save(&self, config: &Config) -> io::Result<()> {
         let path = self
             .path
@@ -85,8 +145,86 @@ impl Store {
         }
         let temporary = path.with_extension("json.tmp");
         std::fs::write(&temporary, config.to_json())?;
-        std::fs::rename(temporary, path)
+        std::fs::rename(temporary, path)?;
+        let _ = self.sync_profile_files(&config.profiles);
+        Ok(())
     }
+
+    /// Сохраняет каждый профиль как отдельный читаемый `.json` в `profiles/`.
+    fn sync_profile_files(&self, profiles: &[Profile]) -> io::Result<()> {
+        let Some(dir) = self.profiles_dir() else {
+            return Ok(());
+        };
+        std::fs::create_dir_all(&dir)?;
+        let mut expected = HashSet::new();
+        for profile in profiles {
+            let file_name = profile_file_name(&profile.name);
+            expected.insert(file_name.to_lowercase());
+            let target = dir.join(&file_name);
+            let json = export_profile(profile);
+            let tmp = dir.join(format!("{file_name}.tmp"));
+            if std::fs::write(&tmp, json).is_ok() {
+                let _ = std::fs::rename(tmp, target);
+            }
+        }
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().and_then(|e| e.to_str()) == Some("json") {
+                    if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                        if !expected.contains(&name.to_lowercase()) {
+                            let _ = std::fs::remove_file(&path);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Атомарно пишет актуальный тюнинг стиков и гироскопа в `live_tuning.json`
+    /// для `padlite_xinput.dll` (без драйверов ядра).
+    pub fn save_live_tuning(&self, tuning: Option<&ControllerTuning>) {
+        let Some(dir) = self.path.as_ref().and_then(|p| p.parent()) else {
+            return;
+        };
+        let target = dir.join("live_tuning.json");
+        match tuning {
+            Some(tuning) => {
+                let _ = std::fs::create_dir_all(dir);
+                let json = tuning.to_json();
+                let tmp = dir.join("live_tuning.json.tmp");
+                if std::fs::write(&tmp, json).is_ok() {
+                    let _ = std::fs::rename(tmp, target);
+                }
+            }
+            None => {
+                if Path::new(&target).exists() {
+                    let _ = std::fs::remove_file(&target);
+                }
+            }
+        }
+    }
+}
+
+/// Безопасное имя файла Windows для профиля: `Competitive FPS` -> `Competitive FPS.json`.
+fn profile_file_name(name: &str) -> String {
+    let mut clean: String = name
+        .trim()
+        .chars()
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
+            c if c.is_control() => '_',
+            c => c,
+        })
+        .collect();
+    while clean.ends_with(['.', ' ']) {
+        clean.pop();
+    }
+    if clean.is_empty() {
+        clean.push_str("profile");
+    }
+    format!("{clean}.json")
 }
 
 pub fn autostart_enabled() -> bool {
@@ -152,6 +290,88 @@ mod tests {
         assert!(!path.exists());
         let bad = path.with_extension("json.bad");
         assert_eq!(std::fs::read(bad).unwrap(), [0xFF, 0x00]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn v110_settings_and_presets_persist_across_reload() {
+        use padlite_core::{
+            AudioHapticsConfig, DeadzoneShape, EdgeButtonAction, EdgeRemap, GyroActivation,
+            GyroOutputMode, GyroTuning, ResponseCurve, SmartReload, StickTuning, TriggerEffect,
+        };
+
+        let dir = std::env::temp_dir().join(format!("padlite-persist-{}", std::process::id()));
+        let path = dir.join("PadLite").join("config.json");
+        let mut store = Store {
+            path: Some(path.clone()),
+        };
+
+        let mut config = Config {
+            full_bluetooth: true,
+            low_battery_percent: 35,
+            mic_button: false,
+            minimize_to_tray: false,
+            udp_enabled: true,
+            udp_port: 7777,
+            auto_switch: true,
+            ..Config::default()
+        };
+        store.seed_starter_profiles(&mut config);
+        assert_eq!(config.profiles.len(), 4);
+
+        config.settings.left_trigger = TriggerEffect::preset("bow");
+        config.settings.right_trigger = TriggerEffect::preset("rigid_wall");
+        config.settings.audio_haptics = Some(AudioHapticsConfig {
+            enabled: true,
+            intensity: 135,
+            cutoff_hz: 145,
+        });
+        config.settings.smart_reload = Some(SmartReload {
+            enabled: true,
+            button: "square".into(),
+            duration_ms: 1400,
+        });
+        config.settings.tuning = Some(ControllerTuning {
+            left_stick: StickTuning {
+                inner_deadzone: 0.04,
+                outer_deadzone: 0.96,
+                anti_deadzone: 0.05,
+                shape: DeadzoneShape::Axial,
+                curve: ResponseCurve::Aggressive,
+            },
+            right_stick: StickTuning::default(),
+            gyro: GyroTuning {
+                mode: GyroOutputMode::RightStick,
+                activation: GyroActivation::HoldL2,
+                sensitivity_x: 1.5,
+                sensitivity_y: 1.2,
+                smoothing: 0.25,
+            },
+            edge_remap: EdgeRemap {
+                back_left: EdgeButtonAction::Button {
+                    name: "cross".into(),
+                },
+                back_right: EdgeButtonAction::Key {
+                    key: "space".into(),
+                },
+                fn1: EdgeButtonAction::NextProfile,
+                fn2: EdgeButtonAction::None,
+            },
+        });
+        config.activate_profile(Some("Competitive FPS")).unwrap();
+        store.save(&config).unwrap();
+
+        let (reloaded, note) = store.load();
+        assert_eq!(note, None);
+        assert_eq!(reloaded, config);
+        assert_eq!(reloaded.active_profile.as_deref(), Some("Competitive FPS"));
+        assert_eq!(reloaded.profiles.len(), 4);
+
+        // Внешние файлы в profiles/ созданы и синхронизированы
+        let profiles_dir = dir.join("PadLite").join("profiles");
+        assert!(profiles_dir.join("Competitive FPS.json").is_file());
+        assert!(profiles_dir.join("Sim Racing.json").is_file());
+
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

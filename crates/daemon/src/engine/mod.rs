@@ -11,17 +11,19 @@ mod effects;
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use padlite_core::{
-    Battery, Bus, Calibration, ChargeStatus, Config, LightbarReset, LowBattery, Mac, MicButton,
-    MicLed, MouseMap, OutputCommand, PadId, PadState, Registry, Request, RequestBody, Rumble,
-    RumbleMode, ServerMessage, Settings, Throttle, TriggerEffect, PROTOCOL_VERSION,
+    Battery, Bus, Calibration, ChargeStatus, Config, EdgeRemap, HapticsStatus, LightbarReset,
+    LowBattery, Mac, MicButton, MicLed, MouseMap, OutputCommand, PadId, PadState, Registry,
+    Request, RequestBody, Rumble, RumbleMode, ServerMessage, Settings, SmartReload, Throttle,
+    TriggerEffect, UdpPacket, PROTOCOL_VERSION,
 };
 use padlite_daemon::pipe::{Handler, PipeServer};
 use padlite_device::{
-    Device, DeviceError, DeviceKey, Event, Events, Hid, Incoming, Mic, Problem, Retries, Writer,
+    AudioHaptics, Device, DeviceError, DeviceKey, Event, Events, Hid, Incoming, Mic, Problem,
+    Retries, Writer,
 };
 
 use crate::foreground::Foreground;
@@ -29,6 +31,7 @@ use crate::monitor::{SharedBattery, SharedHz};
 use crate::mouse::Mouse;
 use crate::store::Store;
 use crate::tray::TrayHandle;
+use crate::udp::UdpListener;
 
 /// Кадры анимации подсветки: не чаще 30 в секунду.
 const FRAME: Duration = Duration::from_millis(34);
@@ -46,6 +49,7 @@ const HOLD_PS: &str = "Выключите геймпад сами: удержи�
 
 /// Что приходит главному потоку помимо событий устройств. После отправки нужен
 /// [`Events::wake`].
+#[allow(clippy::large_enum_variant)]
 pub enum Command {
     Request(Request, Sender<ServerMessage>),
     /// Выйти; в канал пишется, когда эффекты сброшены.
@@ -54,8 +58,23 @@ pub enum Command {
     Refresh,
     /// Быстрая смена профиля из меню трея.
     ActivateProfile(Option<String>),
+    /// Переключение на следующий профиль (DualSense Edge Fn/лепесток).
+    NextProfile,
     /// Активным стало окно программы с этим именем exe; `None`: имя неизвестно.
     Foreground(Option<String>),
+    /// Внешний пакет UDP Telemetry API (Tier 2).
+    Udp(UdpPacket),
+    /// Сработало правило Smart Reload (Tier 1): временно снять сопротивление R2.
+    SmartReload,
+}
+
+/// Живые переопределения из локального UDP Telemetry API (Tier 2).
+#[derive(Debug, Clone, Default)]
+pub(super) struct UdpOverride {
+    pub(super) lightbar: Option<[u8; 3]>,
+    pub(super) player_leds: Option<u8>,
+    pub(super) left_trigger: Option<TriggerEffect>,
+    pub(super) right_trigger: Option<TriggerEffect>,
 }
 
 /// Почему закончился [`Engine::run`].
@@ -112,19 +131,6 @@ pub(super) struct Applied {
 }
 
 impl Applied {
-    /// То, что окажется включённым после записи `settings`.
-    pub(super) fn by(settings: &Settings) -> Applied {
-        let on = |effect: &Option<TriggerEffect>| {
-            effect.as_ref().is_some_and(|e| *e != TriggerEffect::Off)
-        };
-        Applied {
-            light: settings.light.is_some(),
-            leds: settings.player_leds.is_some_and(|n| n > 0),
-            left: on(&settings.left_trigger),
-            right: on(&settings.right_trigger),
-        }
-    }
-
     pub(super) fn or(self, other: Applied) -> Applied {
         Applied {
             light: self.light || other.light,
@@ -157,6 +163,9 @@ pub(super) struct Changes {
     pub(super) autostart: Option<bool>,
     pub(super) auto_switch: Option<bool>,
     pub(super) mouse: Option<MouseMap>,
+    pub(super) minimize_to_tray: Option<bool>,
+    pub(super) udp_enabled: Option<bool>,
+    pub(super) udp_port: Option<u16>,
 }
 
 /// Выключение по Bluetooth в ожидании отключения.
@@ -218,6 +227,19 @@ pub struct Engine {
     /// Пора записать нужное в геймпады и обновить подписчиков и значок.
     pub(super) changed: bool,
     pub(super) published: Option<ServerMessage>,
+    /// Локальный UDP-слушатель (Tier 2), активен только при `config.udp_enabled`.
+    pub(super) udp: Option<UdpListener>,
+    pub(super) udp_override: Option<UdpOverride>,
+    /// Актуальное правило Smart Reload (читается потоком HID).
+    pub(super) smart_reload_cfg: Arc<Mutex<Option<SmartReload>>>,
+    /// Актуальные назначения DualSense Edge для переключения профилей (читаются потоком HID).
+    pub(super) edge_remap_cfg: Arc<Mutex<EdgeRemap>>,
+    /// До какого момента R2 временно освобождён по Smart Reload.
+    pub(super) smart_reload_until: Option<Instant>,
+    /// Движок USB Audio Haptics (запускается лениво, когда опция включена).
+    pub(super) haptics: Option<AudioHaptics>,
+    /// Последний опубликованный статус аудио-тактики.
+    pub(super) seen_haptics_status: HapticsStatus,
 }
 
 pub(super) fn ok(id: u64) -> ServerMessage {
@@ -236,10 +258,11 @@ pub(super) fn failure(id: u64, code: &str, message: impl Into<String>) -> Server
     }
 }
 
-pub(super) fn name(device: &Device) -> &'static str {
+pub(super) fn name(device: &Device) -> String {
+    let model = device.model.display_name();
     match device.bus {
-        Bus::Usb => "DualSense по USB",
-        Bus::Bluetooth => "DualSense по Bluetooth",
+        Bus::Usb => format!("{model} по USB"),
+        Bus::Bluetooth => format!("{model} по Bluetooth"),
     }
 }
 
@@ -254,21 +277,32 @@ pub(super) fn charging(status: ChargeStatus) -> &'static str {
     }
 }
 
-/// Подсказка значка.
-pub(super) fn tip(pads: &[PadState]) -> String {
+/// Подсказка значка в системном трее: модель, статус подключения, батарея и активный профиль.
+pub(super) fn tip(pads: &[PadState], active_profile: Option<&str>) -> String {
+    let mut text = match active_profile {
+        Some(name) => format!("PadLite · {name}"),
+        None => String::from("PadLite"),
+    };
     if pads.is_empty() {
-        return "PadLite: геймпад не подключён".into();
+        text += "\nNo controller connected";
+        return text;
     }
-    let mut text = String::from("PadLite");
     for pad in pads {
+        let model = match pad.model.as_str() {
+            "dualsense" => "DualSense",
+            "dualsense-edge" => "DualSense Edge",
+            "dualshock4" => "DualShock 4",
+            "switch-pro" => "Switch Pro",
+            _ => "HID Gamepad",
+        };
         let bus = if pad.bus == "usb" { "USB" } else { "BT" };
         let charge = match pad.battery_percent {
-            Some(percent) if pad.charging == "charging" => format!("{percent}%, заряжается"),
+            Some(percent) if pad.charging == "charging" => format!("{percent}% (charging)"),
             Some(percent) => format!("{percent}%"),
-            None if !pad.full => "заряд недоступен (режим совместимости)".into(),
-            None => "заряд неизвестен".into(),
+            None if !pad.full => "compat mode".into(),
+            None => "battery N/A".into(),
         };
-        text += &format!("\n#{} {bus}: {charge}", pad.id);
+        text += &format!("\n#{} {model} ({bus}): {charge}", pad.id);
     }
     text
 }
@@ -292,7 +326,12 @@ impl Engine {
         commands: Sender<Command>,
     ) -> Result<Engine, DeviceError> {
         let mut store = Store::from_env();
-        let (config, note) = store.load();
+        let first_run = store.is_first_run();
+        let (mut config, note) = store.load();
+        if first_run {
+            store.seed_starter_profiles(&mut config);
+        }
+        store.load_external_profiles(&mut config);
         if let Some(note) = note {
             log!("{note}");
             tray.notify(note);
@@ -302,13 +341,22 @@ impl Engine {
             // получатель закрыт только при выходе: всё отпустит `cleanup`
             let _ = waker.wake();
         });
+        let effective = config.effective_settings();
+        let smart_reload_cfg = Arc::new(Mutex::new(effective.smart_reload.clone()));
+        let edge_remap_cfg = Arc::new(Mutex::new(
+            effective
+                .tuning
+                .as_ref()
+                .map(|t| t.edge_remap.clone())
+                .unwrap_or_default(),
+        ));
         Ok(Engine {
             hid: Hid::new()?,
             events,
             tray,
             pipe: None,
             store,
-            effective: config.effective_settings(),
+            effective,
             commands,
             foreground: None,
             foreground_app: None,
@@ -338,6 +386,13 @@ impl Engine {
             started: Instant::now(),
             changed: true,
             published: None,
+            udp: None,
+            udp_override: None,
+            smart_reload_cfg,
+            edge_remap_cfg,
+            smart_reload_until: None,
+            haptics: None,
+            seen_haptics_status: HapticsStatus::Off,
         })
     }
 
@@ -367,7 +422,10 @@ impl Engine {
     pub fn run(&mut self, incoming: &Incoming, commands: Receiver<Command>) -> Quit {
         self.set_mic(self.config.mic_button);
         self.sync_foreground();
+        self.sync_udp();
+        self.sync_tuning();
         self.rescan();
+        self.sync_haptics();
         loop {
             self.tick();
             if self.changed {
@@ -393,7 +451,12 @@ impl Engine {
                             Command::ActivateProfile(name) => {
                                 let _ = self.activate_profile(0, name.as_deref());
                             }
+                            Command::NextProfile => {
+                                self.cycle_next_profile();
+                            }
                             Command::Foreground(app) => self.foreground_changed(app),
+                            Command::Udp(packet) => self.apply_udp(packet),
+                            Command::SmartReload => self.trigger_smart_reload(),
                             Command::Request(request, reply) => {
                                 if request.body == RequestBody::Shutdown {
                                     // клиент мог уже уйти
@@ -426,6 +489,7 @@ impl Engine {
                 frame,
                 power_off,
                 self.release_at,
+                self.smart_reload_until,
                 self.mouse.stale_at(),
             ])
             .flatten()
@@ -438,6 +502,16 @@ impl Engine {
         let paused = self.mouse.paused();
         if paused != self.seen_mouse_paused {
             self.seen_mouse_paused = paused;
+            self.changed = true;
+        }
+        let haptics_status = self.current_haptics_status();
+        if haptics_status != self.seen_haptics_status {
+            self.seen_haptics_status = haptics_status;
+            self.changed = true;
+        }
+        if self.smart_reload_until.is_some_and(|at| at <= now) {
+            self.smart_reload_until = None;
+            self.sources.values_mut().for_each(|s| s.dirty = true);
             self.changed = true;
         }
         let mut expired = false;
@@ -524,6 +598,11 @@ impl Engine {
         // первым: запись в геймпад может занять секунды
         self.mouse.release();
         self.foreground = None;
+        self.udp = None;
+        self.udp_override = None;
+        self.smart_reload_until = None;
+        self.haptics = None;
+        self.store.save_live_tuning(None);
         if let Some(pending) = self.power_off.take() {
             let message = "daemon завершается, результат выключения неизвестен";
             // клиент мог уже уйти
@@ -549,6 +628,7 @@ impl Engine {
                 // моторы daemon включал только там, где определил способ вибрации
                 rumble: mode.map(|_| Rumble::default()),
                 rumble_mode: mode.unwrap_or_default(),
+                player_leds: Some(0),
                 left_trigger: Some(TriggerEffect::Off),
                 right_trigger: Some(TriggerEffect::Off),
                 mic_led: lit.then_some(MicLed::Off),

@@ -4,15 +4,15 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use padlite_core::{
-    parse_input, write_allowed, Bus, Calibration, Connection, InputView, MicButton, OutputCommand,
-    PadId, ReportKind, ServerMessage, Throttle, PROTOCOL_VERSION,
+    parse_input_for, write_allowed, Bus, Calibration, Connection, EdgeButtonAction, InputView,
+    MicButton, OutputCommand, PadId, ReportKind, ServerMessage, Throttle, PROTOCOL_VERSION,
 };
 use padlite_device::{Device, DeviceError, Problem};
 
 use crate::monitor::{read_battery, Monitor, SharedBattery, SharedHz, INPUT_INTERVAL};
 use crate::mouse::Feed;
 
-use super::{name, Engine, Failure, Operation, Source, INPUT_GRACE};
+use super::{name, Command, Engine, Failure, Operation, Source, INPUT_GRACE};
 
 impl Engine {
     /// Открывает всё новое. Уже открытые соединения не трогает.
@@ -50,18 +50,60 @@ impl Engine {
         let battery = SharedBattery::default();
         let hz = SharedHz::default();
         let bus = device.bus;
+        let model = device.model;
         let mut monitor = Monitor::new(bus, battery.clone(), hz.clone(), self.input_wanted.clone());
         let feed = Feed::new(self.mouse.clone(), id, bus);
+        let smart_cfg = self.smart_reload_cfg.clone();
+        let edge_cfg = self.edge_remap_cfg.clone();
+        let smart_cmd = self.commands.clone();
+        let smart_wake = self.events.clone();
+        let mut smart_was_down = false;
+        let mut edge_was_down = [false; 4];
         let opened = self.hid.open(&device).and_then(|reader| {
             let mac = self.hid.mac(&device).unwrap_or_else(|error| {
                 log!("{}: идентификатор не прочитан: {error}.", name(&device));
                 None
             });
-            // Парсим отчёт ровно один раз в потоке чтения (для мыши и для монитора).
+            // Парсим отчёт ровно один раз в потоке чтения (для мыши, Smart Reload, Edge и монитора).
             reader.spawn_filtered(id, self.events.clone(), move |at, data| {
-                let Ok(state) = parse_input(data, bus) else {
+                let Ok(state) = parse_input_for(model, data, bus) else {
                     return false;
                 };
+                if let Ok(guard) = smart_cfg.try_lock() {
+                    if let Some(cfg) = guard.as_ref().filter(|c| c.enabled) {
+                        let down = cfg.is_pressed(&state);
+                        if down && !smart_was_down && smart_cmd.send(Command::SmartReload).is_ok() {
+                            smart_wake.wake();
+                        }
+                        smart_was_down = down;
+                    } else {
+                        smart_was_down = false;
+                    }
+                }
+                if model.capabilities().extra_buttons {
+                    if let Ok(guard) = edge_cfg.try_lock() {
+                        for (idx, (down, action)) in guard.slots(&state).into_iter().enumerate() {
+                            if down && !edge_was_down[idx] {
+                                match action {
+                                    EdgeButtonAction::NextProfile
+                                        if smart_cmd.send(Command::NextProfile).is_ok() =>
+                                    {
+                                        smart_wake.wake();
+                                    }
+                                    EdgeButtonAction::Profile { name }
+                                        if smart_cmd
+                                            .send(Command::ActivateProfile(Some(name.clone())))
+                                            .is_ok() =>
+                                    {
+                                        smart_wake.wake();
+                                    }
+                                    _ => {}
+                                }
+                            }
+                            edge_was_down[idx] = down;
+                        }
+                    }
+                }
                 feed.report_state(at, &state);
                 monitor.keep_state(at, &state)
             })?;
@@ -114,8 +156,8 @@ impl Engine {
         });
         self.registry_changed();
         self.adopt_motor(id);
-        // по Bluetooth этот запрос переводит геймпад в полный режим
-        if bus == Bus::Usb || self.config.full_bluetooth {
+        // по Bluetooth этот запрос переводит DualSense в полный режим
+        if model.is_dualsense_family() && (bus == Bus::Usb || self.config.full_bluetooth) {
             self.calibrate(id);
         }
     }
@@ -199,10 +241,10 @@ impl Engine {
         }
         self.changed = true;
         self.sync_mouse();
+        self.sync_haptics();
     }
 
-    /// Мышью управляет активное соединение геймпада с наименьшим номером. Смена
-    /// соединения, настроек мыши и выключение отпускают всё нажатое.
+    /// Мышью (и Gyro-to-Mouse / Edge-клавишами из Tuning) управляет активное соединение геймпада с наименьшим номером.
     pub(super) fn sync_mouse(&self) {
         let first = self.active.iter().min_by_key(|(pad, _)| pad.0);
         let first = first.map(|(_, &id)| id);
@@ -210,7 +252,22 @@ impl Engine {
             .and_then(|id| self.sources.get(&id))
             .and_then(|source| source.calibration.clone())
             .unwrap_or_default();
-        self.mouse.assign(first, &self.config.mouse, calibration);
+        let active_tuning = self
+            .effective
+            .tuning
+            .as_ref()
+            .filter(|_| self.effective.native_passthrough != Some(true));
+        let gyro_tuning = active_tuning.map(|t| t.gyro.clone()).unwrap_or_default();
+        let edge_remap = active_tuning
+            .map(|t| t.edge_remap.clone())
+            .unwrap_or_default();
+        self.mouse.assign_with_tuning(
+            first,
+            &self.config.mouse,
+            &gyro_tuning,
+            &edge_remap,
+            calibration,
+        );
     }
 
     /// Запоминает ошибку для окна. Отключение ошибкой не считается.
@@ -251,6 +308,9 @@ impl Engine {
         let Some(source) = self.sources.get_mut(&id) else {
             return;
         };
+        if !source.device.model.is_dualsense_family() {
+            return;
+        }
         let bus = source.device.bus;
         let result = self.hid.calibration_report(&source.device);
         match result.map(|report| Calibration::from_feature(&report, bus)) {
@@ -268,7 +328,7 @@ impl Engine {
         let Some(source) = self.sources.get_mut(&id) else {
             return;
         };
-        let Ok(state) = parse_input(data, source.device.bus) else {
+        let Ok(state) = parse_input_for(source.device.model, data, source.device.bus) else {
             return;
         };
         let first = !source.reading;

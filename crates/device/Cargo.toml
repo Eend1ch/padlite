@@ -1,6 +1,6 @@
 [package]
 name = "padlite-device"
-version = "1.0.1"
+version = "1.1.0"
 edition = "2021"
 license = "MIT"
 
@@ -12,10 +12,16 @@ mic = ["dep:windows", "dep:windows-core"]
 padlite-core = { path = "../core" }
 hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
 windows = { version = "0.62", optional = true, features = [
+    "Win32_Devices_FunctionDiscovery",
     "Win32_Foundation",
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",
+    "Win32_Media_KernelStreaming",
+    "Win32_Media_Multimedia",
     "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_UI_Shell_PropertiesSystem",
 ] }
 windows-core = { version = "0.62", optional = true }
 windows-sys = { version = "0.61", features = [

@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use padlite_daemon::wide;
 use padlite_device::Events;
+use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Shell::{
@@ -20,11 +21,11 @@ use windows_sys::Win32::UI::Shell::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
-    DispatchMessageW, GetMessageW, LoadIconW, PostMessageW, PostQuitMessage, RegisterClassW,
-    RegisterWindowMessageW, SetForegroundWindow, TrackPopupMenu, IDI_APPLICATION, MF_CHECKED,
-    MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_APP,
-    WM_CLOSE, WM_CONTEXTMENU, WM_DESTROY, WM_ENDSESSION, WM_LBUTTONDBLCLK, WM_NULL, WM_USER,
-    WNDCLASSW,
+    DispatchMessageW, EnumWindows, GetMessageW, GetPropW, IsIconic, LoadIconW, PostMessageW,
+    PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SetForegroundWindow, ShowWindowAsync,
+    TrackPopupMenu, IDI_APPLICATION, MF_CHECKED, MF_GRAYED, MF_POPUP, MF_SEPARATOR, MF_STRING, MSG,
+    SW_RESTORE, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_APP, WM_CLOSE, WM_CONTEXTMENU,
+    WM_DESTROY, WM_ENDSESSION, WM_LBUTTONDBLCLK, WM_NULL, WM_USER, WNDCLASSW,
 };
 
 use crate::engine::Command;
@@ -307,7 +308,40 @@ fn complain(window: HWND, context: &Context, text: String) {
     update_icon(window, context);
 }
 
+/// Ищет уже открытое окно `padlite-ui` по метке `PadLiteUiMain` и выводит его на передний план,
+/// не порождая лишний процесс `padlite-ui.exe`.
+fn focus_existing_ui() -> bool {
+    unsafe extern "system" fn find(window: HWND, found: LPARAM) -> BOOL {
+        let mark = wide("PadLiteUiMain");
+        // SAFETY: имя завершено нулём; `found` указывает на локальную переменную ниже.
+        unsafe {
+            if GetPropW(window, mark.as_ptr()).is_null() {
+                return 1;
+            }
+            *(found as *mut HWND) = window;
+        }
+        0
+    }
+    let mut window: HWND = null_mut();
+    // SAFETY: синхронный обход окон текущего рабочего стола.
+    unsafe { EnumWindows(Some(find), &mut window as *mut HWND as LPARAM) };
+    if window.is_null() {
+        return false;
+    }
+    // SAFETY: чужое окно; при закрытии вызовы просто вернут 0.
+    unsafe {
+        if IsIconic(window) != 0 {
+            ShowWindowAsync(window, SW_RESTORE);
+        }
+        SetForegroundWindow(window);
+    }
+    true
+}
+
 fn open_ui(window: HWND, context: &Context) {
+    if focus_existing_ui() {
+        return;
+    }
     let Some(path) = ui_path() else {
         return;
     };
@@ -327,43 +361,42 @@ fn menu(window: HWND, context: &Context, x: i32, y: i32) {
         let shared = lock(&context.shared);
         (shared.profiles.clone(), shared.active_profile.clone())
     };
-    // SAFETY: меню создаётся и удаляется здесь; строки живут во время вызова.
+    // SAFETY: меню и подменю создаются и удаляются здесь; строки живут во время вызова.
     let chosen = unsafe {
         let popup = CreatePopupMenu();
         if popup.is_null() {
             return;
         }
-        AppendMenuW(
-            popup,
-            flags(open),
-            MENU_OPEN,
-            wide("Открыть PadLite").as_ptr(),
-        );
+        AppendMenuW(popup, flags(open), MENU_OPEN, wide("Open PadLite").as_ptr());
         if !profiles.is_empty() {
-            AppendMenuW(popup, MF_SEPARATOR, 0, null());
-            let none_flag = if active_profile.is_none() {
-                MF_CHECKED
-            } else {
-                0
-            };
-            AppendMenuW(
-                popup,
-                flags(none_flag),
-                MENU_PROFILE_NONE,
-                wide("Без профиля").as_ptr(),
-            );
-            for (index, name) in profiles.iter().enumerate() {
-                let mark = if active_profile.as_deref() == Some(name.as_str()) {
+            let sub = CreatePopupMenu();
+            if !sub.is_null() {
+                let none_flag = if active_profile.is_none() {
                     MF_CHECKED
                 } else {
                     0
                 };
                 AppendMenuW(
-                    popup,
-                    flags(mark),
-                    MENU_PROFILE_BASE + index,
-                    wide(&format!("Профиль: {name}")).as_ptr(),
+                    sub,
+                    flags(none_flag),
+                    MENU_PROFILE_NONE,
+                    wide("None (Base Settings)").as_ptr(),
                 );
+                AppendMenuW(sub, MF_SEPARATOR, 0, null());
+                for (index, name) in profiles.iter().enumerate() {
+                    let mark = if active_profile.as_deref() == Some(name.as_str()) {
+                        MF_CHECKED
+                    } else {
+                        0
+                    };
+                    AppendMenuW(
+                        sub,
+                        flags(mark),
+                        MENU_PROFILE_BASE + index,
+                        wide(name).as_ptr(),
+                    );
+                }
+                AppendMenuW(popup, MF_POPUP, sub as usize, wide("Profiles").as_ptr());
             }
         }
         AppendMenuW(popup, MF_SEPARATOR, 0, null());
@@ -371,10 +404,10 @@ fn menu(window: HWND, context: &Context, x: i32, y: i32) {
             popup,
             flags(checked),
             MENU_AUTOSTART,
-            wide("Запускать вместе с Windows").as_ptr(),
+            wide("Start with Windows").as_ptr(),
         );
         AppendMenuW(popup, MF_SEPARATOR, 0, null());
-        AppendMenuW(popup, flags(0), MENU_EXIT, wide("Выход").as_ptr());
+        AppendMenuW(popup, flags(0), MENU_EXIT, wide("Exit").as_ptr());
         // без этого меню не закрывается щелчком мимо
         SetForegroundWindow(window);
         let chosen = TrackPopupMenu(

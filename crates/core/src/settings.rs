@@ -5,7 +5,11 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{player_pattern, LightEffect, MouseMap, TriggerEffect};
+use crate::{
+    player_pattern, AudioHapticsConfig, ControllerTuning, DeadzoneShape, EdgeRemap, GyroActivation,
+    GyroOutputMode, GyroTuning, LightEffect, MouseMap, ResponseCurve, SmartReload, StickTuning,
+    TriggerEffect, DEFAULT_UDP_PORT,
+};
 
 /// Часть пути после последнего `\` или `/`.
 pub fn file_name_of(path: &str) -> &str {
@@ -44,10 +48,15 @@ pub enum SettingField {
     PlayerLeds,
     LeftTrigger,
     RightTrigger,
+    Tuning,
+    SmartReload,
+    NativePassthrough,
+    AudioHaptics,
 }
 
 /// `None`: не трогать.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub light: Option<LightSetting>,
@@ -57,6 +66,14 @@ pub struct Settings {
     pub left_trigger: Option<TriggerEffect>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub right_trigger: Option<TriggerEffect>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tuning: Option<ControllerTuning>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub smart_reload: Option<SmartReload>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub native_passthrough: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audio_haptics: Option<AudioHapticsConfig>,
 }
 
 impl Settings {
@@ -76,6 +93,15 @@ impl Settings {
                 return Err(format!("{side} триггер: значение вне диапазона"));
             }
         }
+        if let Some(tuning) = &self.tuning {
+            tuning.validate()?;
+        }
+        if let Some(smart) = &self.smart_reload {
+            smart.validate()?;
+        }
+        if let Some(haptics) = &self.audio_haptics {
+            haptics.validate()?;
+        }
         Ok(())
     }
 
@@ -90,6 +116,10 @@ impl Settings {
         replace(&mut self.player_leds, &patch.player_leds);
         replace(&mut self.left_trigger, &patch.left_trigger);
         replace(&mut self.right_trigger, &patch.right_trigger);
+        replace(&mut self.tuning, &patch.tuning);
+        replace(&mut self.smart_reload, &patch.smart_reload);
+        replace(&mut self.native_passthrough, &patch.native_passthrough);
+        replace(&mut self.audio_haptics, &patch.audio_haptics);
     }
 
     /// Возвращает перечисленные поля в «не задано» (`None`).
@@ -100,6 +130,10 @@ impl Settings {
                 SettingField::PlayerLeds => self.player_leds = None,
                 SettingField::LeftTrigger => self.left_trigger = None,
                 SettingField::RightTrigger => self.right_trigger = None,
+                SettingField::Tuning => self.tuning = None,
+                SettingField::SmartReload => self.smart_reload = None,
+                SettingField::NativePassthrough => self.native_passthrough = None,
+                SettingField::AudioHaptics => self.audio_haptics = None,
             }
         }
     }
@@ -152,6 +186,9 @@ pub struct Config {
     pub full_bluetooth: bool,
     pub low_battery_percent: u8,
     pub mic_button: bool,
+    pub minimize_to_tray: bool,
+    pub udp_enabled: bool,
+    pub udp_port: u16,
     pub settings: Settings,
     pub profiles: Vec<Profile>,
     pub active_profile: Option<String>,
@@ -165,6 +202,9 @@ impl Default for Config {
             full_bluetooth: false,
             low_battery_percent: 20,
             mic_button: true,
+            minimize_to_tray: true,
+            udp_enabled: false,
+            udp_port: DEFAULT_UDP_PORT,
             settings: Settings::default(),
             profiles: Vec::new(),
             active_profile: None,
@@ -172,6 +212,118 @@ impl Default for Config {
             mouse: MouseMap::default(),
         }
     }
+}
+
+/// 4 встроенных стартовых пресета профилей (Milestone 3).
+pub fn starter_profiles() -> Vec<Profile> {
+    vec![
+        Profile {
+            name: "Default (Native Passthrough)".into(),
+            settings: Settings {
+                native_passthrough: Some(true),
+                ..Settings::default()
+            },
+            apps: Vec::new(),
+        },
+        Profile {
+            name: "Competitive FPS".into(),
+            settings: Settings {
+                right_trigger: TriggerEffect::preset("rigid_wall"),
+                smart_reload: Some(SmartReload {
+                    enabled: true,
+                    button: "square".into(),
+                    duration_ms: 1500,
+                }),
+                tuning: Some(ControllerTuning {
+                    left_stick: StickTuning {
+                        inner_deadzone: 0.03,
+                        outer_deadzone: 0.98,
+                        anti_deadzone: 0.04,
+                        shape: DeadzoneShape::Radial,
+                        curve: ResponseCurve::Linear,
+                    },
+                    right_stick: StickTuning {
+                        inner_deadzone: 0.03,
+                        outer_deadzone: 0.98,
+                        anti_deadzone: 0.04,
+                        shape: DeadzoneShape::Radial,
+                        curve: ResponseCurve::Precision,
+                    },
+                    gyro: GyroTuning::default(),
+                    edge_remap: EdgeRemap::default(),
+                }),
+                native_passthrough: Some(false),
+                ..Settings::default()
+            },
+            apps: Vec::new(),
+        },
+        Profile {
+            name: "Sim Racing".into(),
+            settings: Settings {
+                left_trigger: TriggerEffect::preset("slope"),
+                right_trigger: TriggerEffect::preset("soft"),
+                audio_haptics: Some(AudioHapticsConfig {
+                    enabled: true,
+                    intensity: 115,
+                    cutoff_hz: 150,
+                }),
+                tuning: Some(ControllerTuning {
+                    left_stick: StickTuning {
+                        inner_deadzone: 0.02,
+                        outer_deadzone: 1.0,
+                        anti_deadzone: 0.0,
+                        shape: DeadzoneShape::Radial,
+                        curve: ResponseCurve::Linear,
+                    },
+                    right_stick: StickTuning {
+                        inner_deadzone: 0.05,
+                        outer_deadzone: 1.0,
+                        anti_deadzone: 0.0,
+                        shape: DeadzoneShape::Radial,
+                        curve: ResponseCurve::Linear,
+                    },
+                    gyro: GyroTuning::default(),
+                    edge_remap: EdgeRemap::default(),
+                }),
+                native_passthrough: Some(false),
+                ..Settings::default()
+            },
+            apps: Vec::new(),
+        },
+        Profile {
+            name: "Action / RPG".into(),
+            settings: Settings {
+                left_trigger: TriggerEffect::preset("bow"),
+                right_trigger: TriggerEffect::preset("weapon"),
+                audio_haptics: Some(AudioHapticsConfig {
+                    enabled: true,
+                    intensity: 100,
+                    cutoff_hz: 165,
+                }),
+                tuning: Some(ControllerTuning {
+                    left_stick: StickTuning::default(),
+                    right_stick: StickTuning {
+                        inner_deadzone: 0.05,
+                        outer_deadzone: 1.0,
+                        anti_deadzone: 0.0,
+                        shape: DeadzoneShape::Radial,
+                        curve: ResponseCurve::Precision,
+                    },
+                    gyro: GyroTuning {
+                        mode: GyroOutputMode::RightStick,
+                        activation: GyroActivation::HoldL2,
+                        sensitivity_x: 1.0,
+                        sensitivity_y: 1.0,
+                        smoothing: 0.35,
+                    },
+                    edge_remap: EdgeRemap::default(),
+                }),
+                native_passthrough: Some(false),
+                ..Settings::default()
+            },
+            apps: Vec::new(),
+        },
+    ]
 }
 
 impl Config {
@@ -232,6 +384,59 @@ impl Config {
             self.active_profile = None;
         }
         true
+    }
+
+    /// Переименовывает профиль, сохраняя его позицию и активность.
+    pub fn rename_profile(&mut self, old_name: &str, new_name: &str) -> Result<(), String> {
+        let trimmed = new_name.trim();
+        let Some(at) = self.position(old_name) else {
+            return Err("такого профиля нет".into());
+        };
+        let mut candidate = self.profiles[at].clone();
+        candidate.name = trimmed.to_string();
+        candidate.validate()?;
+        if let Some(other) = self.position(trimmed) {
+            if other != at {
+                return Err(format!("профиль с именем «{trimmed}» уже существует"));
+            }
+        }
+        let was_active = self.active_profile.as_deref() == Some(self.profiles[at].name.as_str());
+        self.profiles[at].name = candidate.name.clone();
+        if was_active {
+            self.active_profile = Some(candidate.name);
+        }
+        Ok(())
+    }
+
+    /// Создаёт копию профиля с уникальным именем (`Name (2)`, `Name (3)`, …).
+    pub fn duplicate_profile(&mut self, name: &str) -> Result<String, String> {
+        let Some(at) = self.position(name) else {
+            return Err("такого профиля нет".into());
+        };
+        if self.profiles.len() >= MAX_PROFILES {
+            return Err(format!("профилей не больше {MAX_PROFILES}"));
+        }
+        let base = self.profiles[at].name.clone();
+        let mut copy_name = String::new();
+        for idx in 2..=99 {
+            let suffix = format!(" ({idx})");
+            let max_base = MAX_NAME.saturating_sub(suffix.chars().count());
+            let prefix: String = base.chars().take(max_base).collect();
+            let candidate = format!("{}{suffix}", prefix.trim_end());
+            if self.position(&candidate).is_none() {
+                copy_name = candidate;
+                break;
+            }
+        }
+        if copy_name.is_empty() {
+            return Err("не удалось подобрать уникальное имя для копии".into());
+        }
+        let mut copy = self.profiles[at].clone();
+        copy.name = copy_name.clone();
+        copy.apps.clear();
+        copy.validate()?;
+        self.profiles.push(copy);
+        Ok(copy_name)
     }
 
     /// `None`: без профиля.

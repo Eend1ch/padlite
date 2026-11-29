@@ -19,12 +19,30 @@ pub fn export_profiles(profiles: &[Profile]) -> String {
     serde_json::to_string_pretty(&file).unwrap_or_default()
 }
 
-/// Профили из файла или причина отказа. Имена обрезаются по краям.
+/// Экспортирует один профиль как отдельный читаемый JSON-файл.
+pub fn export_profile(profile: &Profile) -> String {
+    serde_json::to_string_pretty(profile).unwrap_or_default()
+}
+
+/// Профили из файла или причина отказа. Принимает как пакет `padlite-profiles`,
+/// так и одиночный JSON-файл профиля `{ "name": "...", "settings": { ... } }`.
 pub fn import_profiles(text: &str) -> Result<Vec<Profile>, String> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     // глубину вложенности ограничивает serde_json
     let mut file: Value =
         serde_json::from_str(text).map_err(|e| format!("файл не разобран как JSON: {e}"))?;
+    // Поддержка одиночного файла профиля (из папки `profiles/*.json`)
+    if file.is_object()
+        && file.get("format").is_none()
+        && file.get("name").and_then(Value::as_str).is_some()
+        && file.get("settings").is_some_and(Value::is_object)
+    {
+        let mut profile: Profile =
+            serde_json::from_value(file).map_err(|e| format!("профиль не разобран: {e}"))?;
+        profile.validate()?;
+        profile.name = profile.name.trim().to_string();
+        return Ok(vec![profile]);
+    }
     if file.get("format").and_then(Value::as_str) != Some(PROFILE_FILE_FORMAT) {
         return Err("это не файл профилей PadLite".into());
     }

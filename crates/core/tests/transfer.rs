@@ -59,6 +59,7 @@ fn round_trip() {
             player_leds: Some(5),
             left_trigger: Some(TriggerEffect::preset("hard").unwrap()),
             right_trigger: Some(TriggerEffect::Off),
+            ..Default::default()
         },
         apps: vec!["a.exe".into(), "Б.exe".into()],
     };

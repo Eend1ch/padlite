@@ -95,6 +95,9 @@ fn ids_start_at_one_and_requests_arrive_unchanged() {
                 autostart: None,
                 auto_switch: None,
                 mouse: None,
+                minimize_to_tray: None,
+                udp_enabled: None,
+                udp_port: None,
             },
             RequestBody::PowerOff { pad: 4 },
             RequestBody::SaveProfile {
@@ -255,6 +258,8 @@ fn published_messages_arrive() {
                 full: true,
                 battery_percent: None,
                 charging: "unknown".into(),
+                verified: true,
+                capabilities: padlite_core::Model::DualSense.capabilities(),
             }],
             config: Config::default(),
             autostart: false,
@@ -262,6 +267,7 @@ fn published_messages_arrive() {
             auto_profile: None,
             problems: Vec::new(),
             mouse_paused: false,
+            haptics_status: "off".into(),
         };
         let input = ServerMessage::Input {
             v: 1,

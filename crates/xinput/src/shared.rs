@@ -2,12 +2,13 @@
 //! ввода-вывода под ним нет.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use padlite_core::{
-    to_xinput, xinput_rumble, Battery, Bus, InputState, PadId, ReportKind, Rumble, RumbleMode,
-    XGamepad,
+    to_xinput_tuned, xinput_rumble, Battery, Bus, Calibration, ControllerTuning, GyroFilter,
+    InputState, PadId, ReportKind, Rumble, RumbleMode, XGamepad,
 };
 use padlite_device::Events;
 
@@ -73,6 +74,11 @@ pub struct Shared {
     pub events: Option<Events>,
     /// Поток устройства уже разбужен и ещё не посмотрел на изменения.
     pub woken: bool,
+    /// Живой тюнинг стиков и гироскопа из `%APPDATA%\PadLite\live_tuning.json`.
+    tuning: Option<ControllerTuning>,
+    tuning_checked: Option<Instant>,
+    tuning_mtime: Option<SystemTime>,
+    gyro_filter: GyroFilter,
 }
 
 pub static SHARED: Mutex<Shared> = Mutex::new(Shared::new());
@@ -106,6 +112,44 @@ impl Shared {
             scanned: false,
             events: None,
             woken: false,
+            tuning: None,
+            tuning_checked: None,
+            tuning_mtime: None,
+            gyro_filter: GyroFilter::new(),
+        }
+    }
+
+    fn refresh_tuning(&mut self) {
+        let now = Instant::now();
+        if self
+            .tuning_checked
+            .is_some_and(|at| now.saturating_duration_since(at) < Duration::from_millis(500))
+        {
+            return;
+        }
+        self.tuning_checked = Some(now);
+        let Some(dir) = std::env::var_os("APPDATA").filter(|d| !d.is_empty()) else {
+            return;
+        };
+        let path = PathBuf::from(dir).join("PadLite").join("live_tuning.json");
+        let Ok(meta) = std::fs::metadata(&path) else {
+            if self.tuning.is_some() {
+                self.tuning = None;
+                self.tuning_mtime = None;
+                self.gyro_filter.reset();
+            }
+            return;
+        };
+        let mtime = meta.modified().ok();
+        if mtime.is_some() && mtime == self.tuning_mtime {
+            return;
+        }
+        self.tuning_mtime = mtime;
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            if let Ok(parsed) = ControllerTuning::from_json(&text) {
+                self.tuning = Some(parsed);
+                self.gyro_filter.reset();
+            }
         }
     }
 
@@ -164,6 +208,14 @@ impl Shared {
     /// Принимает отчёт. `true`: изменился режим соединения, поток устройства надо
     /// разбудить.
     pub fn report(&mut self, source: u32, state: &InputState) -> bool {
+        self.refresh_tuning();
+        let gyro_right = match self.tuning.as_ref() {
+            Some(t) => self
+                .gyro_filter
+                .update_stick(&t.gyro, state, &Calibration::default()),
+            None => (0.0, 0.0),
+        };
+        let gamepad = to_xinput_tuned(state, true, self.tuning.as_ref(), gyro_right);
         let Some(link) = self.links.get_mut(&source) else {
             return false;
         };
@@ -174,7 +226,7 @@ impl Shared {
         }
         link.reading = true;
         link.full_seen = full;
-        link.gamepad = to_xinput(state, true);
+        link.gamepad = gamepad;
         link.battery.clone_from(&state.battery);
         changed
     }

@@ -11,8 +11,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use padlite_core::{
-    parse_input, write_allowed, Bus, Change, Connection, OutputCommand, PadId, Registry, Rumble,
-    RumbleMode,
+    parse_input_for, write_allowed, Bus, Change, Connection, OutputCommand, PadId, Registry,
+    Rumble, RumbleMode,
 };
 use padlite_device::{
     channel, Device, DeviceError, Event, Events, Hid, Incoming, Problem, Retries, Watcher, Writer,
@@ -189,6 +189,7 @@ impl Worker {
     fn open(&mut self, device: Device) {
         self.last_source += 1;
         let id = self.last_source;
+        let model = device.model;
         let bus = device.bus;
         let problem = Problem::Device(device.key());
         let opened = self.hid.open(&device).and_then(|reader| {
@@ -198,7 +199,7 @@ impl Worker {
             lock().links.insert(id, Link::new(bus));
             let events = self.events.clone();
             reader.spawn_filtered(id, self.events.clone(), move |_, data| {
-                if let Ok(state) = parse_input(data, bus) {
+                if let Ok(state) = parse_input_for(model, data, bus) {
                     let waker = {
                         let mut shared = lock();
                         let changed = shared.report(id, &state);

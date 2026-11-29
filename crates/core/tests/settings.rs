@@ -19,6 +19,7 @@ fn full_settings() -> Settings {
             end: 6,
             strength: 8,
         }),
+        ..Default::default()
     }
 }
 
@@ -80,6 +81,10 @@ fn settings_default_and_json() {
         player_leds: None,
         left_trigger: None,
         right_trigger: None,
+        tuning: None,
+        smart_reload: None,
+        native_passthrough: None,
+        audio_haptics: None,
     };
     assert_eq!(Settings::default(), empty);
     // None не сериализуется
@@ -156,6 +161,7 @@ fn merge_replaces_only_some() {
         player_leds: Some(2),
         left_trigger: Some(TriggerEffect::preset("hard").unwrap()),
         right_trigger: Some(TriggerEffect::Off),
+        ..Default::default()
     };
     s.merge(&patch);
     assert_eq!(s, patch);
@@ -183,6 +189,9 @@ fn defaults() -> Config {
         full_bluetooth: false,
         low_battery_percent: 20,
         mic_button: true,
+        minimize_to_tray: true,
+        udp_enabled: false,
+        udp_port: DEFAULT_UDP_PORT,
         settings: Settings::default(),
         profiles: Vec::new(),
         active_profile: None,

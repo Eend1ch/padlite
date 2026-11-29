@@ -10,14 +10,35 @@ fn vendor_id() {
 fn known_devices() {
     assert_eq!(identify(0x054C, 0x0CE6), Some(Model::DualSense));
     assert_eq!(identify(0x054C, 0x0DF2), Some(Model::DualSenseEdge));
+    assert_eq!(identify(0x054C, 0x05C4), Some(Model::DualShock4));
+    assert_eq!(identify(0x054C, 0x09CC), Some(Model::DualShock4));
+    assert_eq!(identify(0x057E, 0x2009), Some(Model::SwitchPro));
+
+    assert!(Model::DualSense.is_verified());
+    assert!(!Model::DualSenseEdge.is_verified());
+    assert!(!Model::DualShock4.is_verified());
+    assert!(!Model::SwitchPro.is_verified());
+    assert!(!Model::GenericHid.is_verified());
+
+    assert!(Model::DualSenseEdge.capabilities().extra_buttons);
+    assert!(!Model::DualShock4.capabilities().adaptive_triggers);
+    assert!(!Model::DualShock4.capabilities().audio_haptics);
+    assert!(Model::DualShock4.capabilities().lightbar);
+    assert!(Model::SwitchPro.capabilities().gyro);
+
+    // Сторонний HID-геймпад (Usage Page 0x01, Usage 0x05)
+    assert_eq!(
+        identify_hid(0x2DC8, 0x6001, 0x01, 0x05),
+        Some(Model::GenericHid)
+    );
+    // Родные контроллеры Microsoft Xbox не перехватываются как Generic HID
+    assert_eq!(identify_hid(0x045E, 0x02EA, 0x01, 0x05), None);
 }
 
 #[test]
 fn foreign_devices() {
-    // DualShock 4, нули, переставленные VID/PID, чужой производитель с тем же PID
+    // Нули, переставленные VID/PID, чужой производитель с тем же PID
     for (vid, pid) in [
-        (0x054C, 0x05C4),
-        (0x054C, 0x09CC),
         (0x054C, 0x0000),
         (0x054C, 0xFFFF),
         (0x0000, 0x0000),

@@ -5,10 +5,7 @@ use padlite_core::{
 };
 
 pub fn model(model: Model) -> &'static str {
-    match model {
-        Model::DualSense => "DualSense",
-        Model::DualSenseEdge => "DualSense Edge",
-    }
+    model.display_name()
 }
 
 pub fn bus(bus: Bus) -> &'static str {

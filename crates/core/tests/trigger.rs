@@ -365,8 +365,9 @@ fn preview_values() {
     }
 }
 
-const NAMES: [&str; 9] = [
+const NAMES: [&str; 10] = [
     "off",
+    "rigid_wall",
     "soft",
     "hard",
     "weapon",

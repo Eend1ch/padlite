@@ -11,7 +11,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use padlite_core::{
-    parse_input, Bus, Calibration, InputState, Mapper, MouseButton, MouseMap, OutEvent,
+    key_code, parse_input, Bus, Calibration, EdgeButtonAction, EdgeRemap, GyroFilter,
+    GyroOutputMode, GyroTuning, InputState, Mapper, MouseButton, MouseMap, OutEvent,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
@@ -31,6 +32,10 @@ const STALE_LIMIT: Duration = Duration::from_secs(2);
 
 struct Inner {
     map: MouseMap,
+    gyro_tuning: GyroTuning,
+    gyro_filter: GyroFilter,
+    edge_remap: EdgeRemap,
+    edge_held: [Option<u16>; 4],
     calibration: Calibration,
     mapper: Mapper,
     /// Время прошлого отчёта этого соединения.
@@ -66,9 +71,24 @@ impl Inner {
         }
     }
 
+    fn release_edge_keys(&mut self) -> Vec<OutEvent> {
+        let mut out = Vec::new();
+        for slot in &mut self.edge_held {
+            if let Some(vk) = slot.take() {
+                out.push(OutEvent::Key { vk, down: false });
+            }
+        }
+        out
+    }
+
+    fn has_any_held(&self) -> bool {
+        self.mapper.has_held() || self.edge_held.iter().any(Option::is_some)
+    }
+
     fn release(&mut self) {
         self.last = None;
-        let events = self.mapper.release_all();
+        let mut events = self.mapper.release_all();
+        events.extend(self.release_edge_keys());
         self.emit(events);
     }
 }
@@ -98,6 +118,10 @@ impl Mouse {
             paused: AtomicBool::new(false),
             inner: Mutex::new(Inner {
                 map: MouseMap::default(),
+                gyro_tuning: GyroTuning::default(),
+                gyro_filter: GyroFilter::default(),
+                edge_remap: EdgeRemap::default(),
+                edge_held: [None; 4],
                 calibration: Calibration::default(),
                 mapper: Mapper::default(),
                 last: None,
@@ -118,19 +142,55 @@ impl Mouse {
         self.paused.load(Ordering::Relaxed)
     }
 
-    /// Кто и по каким настройкам управляет мышью. Без `map.enabled` никто. Смена
-    /// соединения или настроек отпускает всё нажатое.
+    /// Кто и по каким настройкам управляет мышью. Без `map.enabled` (и при выключенном
+    /// `GyroOutputMode::Mouse`) никто. Смена соединения или настроек отпускает всё нажатое.
     /// Новое соединение (и после переподключения) начинает без паузы.
+    #[cfg(test)]
     pub fn assign(&self, source: Option<u32>, map: &MouseMap, calibration: Calibration) {
-        let owner = source.filter(|_| map.enabled).unwrap_or(NOBODY);
+        self.assign_with_tuning(
+            source,
+            map,
+            &GyroTuning::default(),
+            &EdgeRemap::default(),
+            calibration,
+        );
+    }
+
+    pub fn assign_with_tuning(
+        &self,
+        source: Option<u32>,
+        map: &MouseMap,
+        gyro_tuning: &GyroTuning,
+        edge_remap: &EdgeRemap,
+        calibration: Calibration,
+    ) {
+        let has_edge_keys = [
+            &edge_remap.back_left,
+            &edge_remap.back_right,
+            &edge_remap.fn1,
+            &edge_remap.fn2,
+        ]
+        .iter()
+        .any(|a| matches!(a, EdgeButtonAction::Key { .. }));
+        let active = map.enabled || gyro_tuning.mode == GyroOutputMode::Mouse || has_edge_keys;
+        let owner = source.filter(|_| active).unwrap_or(NOBODY);
         let mut inner = self.lock();
         let changed = self.owner.swap(owner, Ordering::Relaxed) != owner;
         if changed || inner.map != *map {
             inner.release();
             inner.map.clone_from(map);
         }
+        if changed || inner.gyro_tuning != *gyro_tuning {
+            inner.gyro_tuning.clone_from(gyro_tuning);
+            inner.gyro_filter.reset();
+        }
+        if changed || inner.edge_remap != *edge_remap {
+            let released = inner.release_edge_keys();
+            inner.emit(released);
+            inner.edge_remap.clone_from(edge_remap);
+        }
         // выключение и другое соединение снимают паузу, заданную комбинацией кнопок
-        if changed || !map.enabled {
+        if changed || !active {
             inner.mapper = Mapper::default();
             self.paused.store(false, Ordering::Relaxed);
         }
@@ -172,7 +232,7 @@ impl Mouse {
             return None;
         }
         let inner = self.lock();
-        if !inner.mapper.has_held() {
+        if !inner.has_any_held() {
             return None;
         }
         inner.last.map(|at| at + STALE_LIMIT)
@@ -184,7 +244,7 @@ impl Mouse {
             return false;
         }
         let mut inner = self.lock();
-        let stale = inner.mapper.has_held()
+        let stale = inner.has_any_held()
             && inner
                 .last
                 .is_some_and(|at| now.saturating_duration_since(at) >= STALE_LIMIT);
@@ -215,17 +275,62 @@ impl Mouse {
             return;
         }
         let inner = &mut *inner;
-        let was_held = inner.mapper.has_held();
+        let was_held = inner.has_any_held();
         let dt = inner
             .last
             .replace(at)
             .map_or(Duration::ZERO, |last| at.saturating_duration_since(last));
-        let events = inner
-            .mapper
-            .update_state(&inner.map, state, &inner.calibration, dt);
+        let mut events = if inner.map.enabled {
+            inner
+                .mapper
+                .update_state(&inner.map, state, &inner.calibration, dt)
+        } else {
+            Vec::new()
+        };
+        if inner.gyro_tuning.mode == GyroOutputMode::Mouse && inner.mapper.active() {
+            let (dx, dy) =
+                inner
+                    .gyro_filter
+                    .update_mouse(&inner.gyro_tuning, state, &inner.calibration, dt);
+            if dx != 0 || dy != 0 {
+                events.push(OutEvent::Move { dx, dy });
+            }
+        }
+        // DualSense Edge: переназначение лепестков / Fn1 / Fn2 на клавиши Windows.
+        let edge_slots = [
+            (state.buttons.back_left, &inner.edge_remap.back_left),
+            (state.buttons.back_right, &inner.edge_remap.back_right),
+            (state.buttons.fn1, &inner.edge_remap.fn1),
+            (state.buttons.fn2, &inner.edge_remap.fn2),
+        ];
+        for (idx, (pressed, action)) in edge_slots.into_iter().enumerate() {
+            let desired_vk = if pressed {
+                match action {
+                    EdgeButtonAction::Key { key } => key_code(key),
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            if inner.edge_held[idx] != desired_vk {
+                if let Some(old_vk) = inner.edge_held[idx].take() {
+                    events.push(OutEvent::Key {
+                        vk: old_vk,
+                        down: false,
+                    });
+                }
+                if let Some(new_vk) = desired_vk {
+                    events.push(OutEvent::Key {
+                        vk: new_vk,
+                        down: true,
+                    });
+                    inner.edge_held[idx] = Some(new_vk);
+                }
+            }
+        }
         let now_paused = !inner.mapper.active();
         let pause_changed = self.paused.swap(now_paused, Ordering::Relaxed) != now_paused;
-        let started_holding = !was_held && inner.mapper.has_held();
+        let started_holding = !was_held && inner.has_any_held();
         inner.emit(events);
         if pause_changed || started_holding {
             (inner.wake)();

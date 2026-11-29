@@ -444,7 +444,7 @@ nav svg {
   box-shadow: none;
   font-size: 11.5px;
   font-weight: 500;
-  color: var(--dim);
+  color: #c8c8d0;
 }
 
 .side-support-link:hover:not(:disabled) {
@@ -456,7 +456,7 @@ nav svg {
 
 .side-meta-sub {
   font-size: 11px;
-  color: var(--muted);
+  color: var(--dim);
 }
 
 /* ---------- Основная область ---------- */
@@ -1091,30 +1091,25 @@ kbd {
 }
 
 .skin-picker button[aria-pressed="true"] {
-  background: var(--raised);
+  background: var(--raised-hover);
   color: var(--text);
-  border-color: rgba(255, 255, 255, 0.09);
-  border-top-color: rgba(255, 255, 255, 0.14);
+  border-color: var(--accent-line);
+  border-top-color: rgba(228, 212, 167, 0.36);
 }
 
-.skin-swatch {
-  width: 10px;
-  height: 10px;
+.skin-dot {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-}
-
-.skin-swatch.dark {
-  background: #232327;
-}
-
-.skin-swatch.white {
-  background: #e4e4e7;
-}
-
-.skin-swatch.wire {
+  border: 1px solid var(--line-strong);
   background: transparent;
+  transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.skin-picker button[aria-pressed="true"] .skin-dot {
+  background: var(--accent);
   border-color: var(--accent);
+  box-shadow: 0 0 6px rgba(228, 212, 167, 0.45);
 }
 
 .stage {
@@ -2420,17 +2415,24 @@ progress.battery.low::-webkit-progress-value {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
-  align-items: start;
+  align-items: stretch;
 }
 
-.settings-col {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.settings-col fieldset {
+.settings-grid > fieldset {
   margin-bottom: 0;
+  height: 100%;
+}
+
+.settings-span {
+  grid-column: 1 / -1;
+}
+
+.settings-actions-row {
+  margin-top: 8px;
+}
+
+.reset-confirm {
+  margin-top: 12px;
 }
 
 .inline-action {
@@ -2535,6 +2537,176 @@ progress.battery.low::-webkit-progress-value {
 
 #lang-select {
   min-width: 200px;
+}
+
+/* ---------- v1.1.0: Тюнинг стиков, кривые, Smart Reload, Running Apps, CJK ---------- */
+.tier-grid {
+  margin-top: 14px;
+}
+
+.stick-tuning-card .curve-wrap {
+  position: relative;
+  margin-bottom: 10px;
+  padding: 10px 12px 8px;
+  border-radius: 10px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+}
+
+.curve-svg {
+  display: block;
+  width: 100%;
+  height: 140px;
+  overflow: visible;
+}
+
+.curve-svg .curve-grid {
+  stroke: rgba(255, 255, 255, 0.06);
+  stroke-width: 1;
+}
+
+.curve-svg .curve-ref {
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.curve-svg .curve-dz {
+  fill: rgba(228, 212, 167, 0.07);
+}
+
+.curve-svg .curve-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.curve-svg .curve-pt {
+  fill: #0e0e10;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.curve-svg .curve-live {
+  fill: #ffffff;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.curve-readout {
+  margin-top: 6px;
+  font: 11.5px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: var(--dim);
+  text-align: right;
+}
+
+.slider-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+
+.slider-row {
+  margin: 0;
+  width: 100%;
+  gap: 6px;
+}
+
+.slider-head {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--text-soft);
+}
+
+.slider-head output {
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.custom-points {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.custom-points label {
+  margin: 0;
+  font-size: 11.5px;
+}
+
+.gyro-tuning-card {
+  margin-top: 14px;
+  margin-bottom: 0;
+}
+
+.gyro-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gyro-col select {
+  width: 100%;
+}
+
+.inline-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.inline-picker-row select {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.rename-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.rename-inline input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+/* CJK (zh-CN) вертикальные отступы и line-height без обрезки иероглифов */
+html[lang="zh"] body {
+  line-height: 1.6;
+}
+
+html[lang="zh"] button,
+html[lang="zh"] select,
+html[lang="zh"] input {
+  line-height: 1.5;
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+html[lang="zh"] .tag,
+html[lang="zh"] .chips li,
+html[lang="zh"] .sev-badge {
+  line-height: 1.6;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+html[lang="zh"] .pad .callout-text {
+  font-size: 13.5px;
+  letter-spacing: 0.04em;
 }
 
 /* ---------- Адаптив (1060x740 и узкое окно 560x420) ---------- */
@@ -2665,5 +2837,66 @@ progress.battery.low::-webkit-progress-value {
   }
   .toast {
     animation: none;
+  }
+}
+
+/* ==================== v1.1.0: USB Audio Haptics, Edge Remap & Experimental Hardware ==================== */
+.haptics-card,
+.edge-remap-card {
+  margin-top: 16px;
+}
+
+.haptics-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.haptics-sliders {
+  margin: 8px 0 6px;
+}
+
+.edge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.edge-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.edge-slot-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.tag.exp {
+  background: rgba(228, 212, 167, 0.12);
+  border-color: rgba(228, 212, 167, 0.36);
+  color: var(--accent);
+}
+
+.experimental-banner {
+  border-color: rgba(228, 212, 167, 0.28);
+  background: rgba(228, 212, 167, 0.06);
+  justify-content: space-between;
+  align-items: center;
+}
+
+@media (max-width: 820px) {
+  .edge-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

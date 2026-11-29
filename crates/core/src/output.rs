@@ -47,6 +47,96 @@ pub struct OutputCommand {
     pub lightbar_reset: Option<LightbarReset>,
 }
 
+/// Выходной отчёт с учётом модели контроллера.
+/// Возвращает `Ok(None)`, если контроллер не поддерживает запрашиваемые эффекты
+/// или для Generic HID (безопасный режим без слепой записи).
+pub fn build_output_for(
+    model: Model,
+    cmd: &OutputCommand,
+    bus: Bus,
+    seq: u8,
+) -> Result<Option<Vec<u8>>, TriggerError> {
+    match model {
+        Model::DualSense | Model::DualSenseEdge => build_output(cmd, bus, seq).map(Some),
+        Model::DualShock4 => Ok(build_ds4_output(cmd, bus)),
+        Model::SwitchPro => Ok(build_switch_pro_output(cmd, seq)),
+        Model::GenericHid => Ok(None),
+    }
+}
+
+fn build_ds4_output(cmd: &OutputCommand, bus: Bus) -> Option<Vec<u8>> {
+    if cmd.rumble.is_none() && cmd.lightbar.is_none() && cmd.lightbar_reset.is_none() {
+        return None;
+    }
+    let mut flags = 0u8;
+    let (mut right, mut left) = (0u8, 0u8);
+    if let Some(r) = &cmd.rumble {
+        flags |= 0x01;
+        right = r.right;
+        left = r.left;
+    }
+    let rgb = match (cmd.lightbar, cmd.lightbar_reset) {
+        (Some(c), _) => {
+            flags |= 0x02;
+            c
+        }
+        (None, Some(LightbarReset::ReleaseLeds)) => {
+            flags |= 0x02;
+            [0, 0, 255]
+        }
+        _ => [0, 0, 0],
+    };
+    if flags == 0 {
+        return None;
+    }
+    Some(match bus {
+        Bus::Usb => {
+            let mut report = vec![0u8; 32];
+            report[0] = 0x05;
+            report[1] = flags;
+            report[4] = right;
+            report[5] = left;
+            report[6] = rgb[0];
+            report[7] = rgb[1];
+            report[8] = rgb[2];
+            report
+        }
+        Bus::Bluetooth => {
+            let mut report = vec![0u8; 78];
+            report[0] = 0x11;
+            report[1] = 0xC0;
+            report[3] = flags;
+            report[6] = right;
+            report[7] = left;
+            report[8] = rgb[0];
+            report[9] = rgb[1];
+            report[10] = rgb[2];
+            let crc = bt_crc(BT_OUTPUT_PREFIX, &report[..74]);
+            report[74..78].copy_from_slice(&crc);
+            report
+        }
+    })
+}
+
+fn build_switch_pro_output(cmd: &OutputCommand, seq: u8) -> Option<Vec<u8>> {
+    let rumble = cmd.rumble.as_ref()?;
+    // Базовый пакет вибрации Switch Pro (Report ID 0x10).
+    let mut report = vec![0u8; 10];
+    report[0] = 0x10;
+    report[1] = seq & 0x0F;
+    let encode_side = |amp: u8| -> [u8; 4] {
+        if amp == 0 {
+            return [0x00, 0x01, 0x40, 0x40];
+        }
+        let hf_amp = (amp >> 1).min(0x64) << 1;
+        let lf_amp = (amp >> 2).min(0x3F) | 0x40;
+        [0x80, hf_amp, 0x20, lf_amp]
+    };
+    report[2..6].copy_from_slice(&encode_side(rumble.left));
+    report[6..10].copy_from_slice(&encode_side(rumble.right));
+    Some(report)
+}
+
 /// Отчёт с флагами только для заполненных полей. `seq` нужен только по Bluetooth.
 pub fn build_output(cmd: &OutputCommand, bus: Bus, seq: u8) -> Result<Vec<u8>, TriggerError> {
     let block = output_block(cmd)?;

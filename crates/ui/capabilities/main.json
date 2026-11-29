@@ -12,6 +12,7 @@
     "allow-is-minimized",
     "allow-app-version",
     "allow-open-support",
+    "allow-set-close-to-tray",
     "allow-games-list",
     "allow-game-add",
     "allow-game-enable",
@@ -22,7 +23,11 @@
     "allow-stick-circle",
     "allow-doctor",
     "allow-profiles-export",
+    "allow-profile-export-one",
     "allow-profiles-pick",
+    "allow-running-apps",
+    "allow-start-menu-status",
+    "allow-set-start-menu-shortcut",
     "allow-key-names"
   ]
 }

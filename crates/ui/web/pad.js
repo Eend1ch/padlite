@@ -151,20 +151,79 @@ window.PadView = (function () {
     right: "M 314 230 L 306 225 L 306 235 Z",
   };
 
-  /** Чертёжные выноски и подписи для режима «Схема» на «Обзоре». */
+  /** Силуэт DualShock 4 (более компактные округлые рукоятки и прямая верхняя кромка). */
+  const DS4_SHELL_PATH = [
+    "M 500 116",
+    "L 372 116",
+    "C 326 116 266 128 220 154",
+    "C 192 170 176 204 166 256",
+    "C 150 338 142 426 154 486",
+    "C 162 526 188 548 218 546",
+    "C 246 544 268 514 286 468",
+    "C 304 422 322 390 356 384",
+    "L 644 384",
+    "C 678 390 696 422 714 468",
+    "C 732 514 754 544 782 546",
+    "C 812 548 838 526 846 486",
+    "C 858 426 850 338 834 256",
+    "C 824 204 808 170 780 154",
+    "C 734 128 674 116 628 116",
+    "Z",
+  ].join(" ");
+
+  const DS4_TOUCHPAD_PATH = [
+    "M 378 118",
+    "L 622 118",
+    "C 628 118 632 122 632 128",
+    "L 632 232",
+    "C 632 242 624 248 614 248",
+    "L 386 248",
+    "C 376 248 368 242 368 232",
+    "L 368 128",
+    "C 368 122 372 118 378 118",
+    "Z",
+  ].join(" ");
+
+  const DS4_LIGHTBAR_PATHS = [
+    "M 382 122 L 618 122",
+    "M 382 122 L 618 122",
+  ];
+
+  /** Универсальный эргономичный силуэт (Switch Pro / Classic Generic HID). */
+  const UNIVERSAL_SHELL_PATH = [
+    "M 500 112",
+    "C 424 112 340 118 262 134",
+    "C 214 144 186 172 172 224",
+    "C 150 304 144 398 158 468",
+    "C 168 516 196 544 228 542",
+    "C 258 540 282 504 304 456",
+    "C 324 412 346 394 388 392",
+    "L 612 392",
+    "C 654 394 676 412 696 456",
+    "C 718 504 742 540 772 542",
+    "C 804 544 832 516 842 468",
+    "C 856 398 850 304 828 224",
+    "C 814 172 786 144 738 134",
+    "C 660 118 576 112 500 112",
+    "Z",
+  ].join(" ");
+
+  /** Чертёжные выноски и подписи на «Обзоре» (локализуются через `setCalloutLabels`). */
   const CALLOUTS = [
-    { line: "M 122 72 L 210 72 L 248 106", x: 112, y: 76, anchor: "end", lines: ["L1"] },
-    { line: "M 122 128 L 218 128", x: 112, y: 132, anchor: "end", lines: ["L2"] },
-    { line: "M 122 230 L 194 230", x: 112, y: 234, anchor: "end", lines: ["D-PAD"] },
-    { line: "M 332 82 L 332 132", x: 332, y: 70, anchor: "middle", lines: ["CREATE"] },
-    { line: "M 500 82 L 500 144", x: 500, y: 70, anchor: "middle", lines: ["TOUCHPAD"] },
-    { line: "M 668 82 L 668 132", x: 668, y: 70, anchor: "middle", lines: ["OPTIONS"] },
-    { line: "M 878 72 L 790 72 L 752 106", x: 888, y: 76, anchor: "start", lines: ["R1"] },
-    { line: "M 878 128 L 782 128", x: 888, y: 132, anchor: "start", lines: ["R2"] },
-    { line: "M 878 230 L 814 230", x: 888, y: 226, anchor: "start", lines: ["ACTION", "BUTTONS"] },
-    { line: "M 378 368 L 378 486", x: 378, y: 506, anchor: "middle", lines: ["LEFT STICK"] },
-    { line: "M 500 388 L 500 442", x: 500, y: 462, anchor: "middle", lines: ["HOME / MIC"] },
-    { line: "M 622 368 L 622 486", x: 622, y: 506, anchor: "middle", lines: ["RIGHT STICK"] },
+    { key: "l1", line: "M 122 72 L 210 72 L 248 106", x: 112, y: 76, anchor: "end", lines: ["L1"] },
+    { key: "l2", line: "M 122 128 L 218 128", x: 112, y: 132, anchor: "end", lines: ["L2"] },
+    { key: "dpad", line: "M 122 230 L 194 230", x: 112, y: 234, anchor: "end", lines: ["D-PAD"] },
+    { key: "create", line: "M 332 82 L 332 132", x: 332, y: 70, anchor: "middle", lines: ["CREATE"] },
+    { key: "touchpad", line: "M 500 82 L 500 144", x: 500, y: 70, anchor: "middle", lines: ["TOUCHPAD"] },
+    { key: "options", line: "M 668 82 L 668 132", x: 668, y: 70, anchor: "middle", lines: ["OPTIONS"] },
+    { key: "r1", line: "M 878 72 L 790 72 L 752 106", x: 888, y: 76, anchor: "start", lines: ["R1"] },
+    { key: "r2", line: "M 878 128 L 782 128", x: 888, y: 132, anchor: "start", lines: ["R2"] },
+    { key: "action_buttons", line: "M 878 230 L 814 230", x: 888, y: 226, anchor: "start", lines: ["ACTION", "BUTTONS"] },
+    { key: "left_stick", line: "M 378 368 L 378 486", x: 378, y: 506, anchor: "middle", lines: ["LEFT STICK"] },
+    { key: "home_mic", line: "M 500 388 L 500 442", x: 500, y: 462, anchor: "middle", lines: ["HOME / MIC"] },
+    { key: "right_stick", line: "M 622 368 L 622 486", x: 622, y: 506, anchor: "middle", lines: ["RIGHT STICK"] },
+    { key: "edge_paddles", edgeOnly: true, line: "M 122 453 L 230 453", x: 112, y: 457, anchor: "end", lines: ["BACK PADDLES"] },
+    { key: "edge_fn", edgeOnly: true, line: "M 878 393 L 642 393", x: 888, y: 397, anchor: "start", lines: ["FN BUTTONS"] },
   ];
 
   let serial = 0;
@@ -252,7 +311,7 @@ window.PadView = (function () {
 
     // Клип для тачпада
     const touchClip = node("clipPath", { id: `${id}-touch-clip` }, defs);
-    node("path", { d: TOUCHPAD_PATH }, touchClip);
+    const touchClipPath = node("path", { d: TOUCHPAD_PATH }, touchClip);
 
     const buttons = {};
     const fills = {};
@@ -280,36 +339,35 @@ window.PadView = (function () {
 
     // ---------- 3D-корпус контроллера ----------
     const chassis = node("g", { class: "chassis", filter: `url(#${id}-shadow)` }, svg);
-    node("path", { d: SHELL_PATH, fill: `url(#${id}-shell)`, class: "shell" }, chassis);
-    node("path", { d: TRIM_PATH, fill: `url(#${id}-trim)`, class: "trim" }, chassis);
+    const shellPathEl = node("path", { d: SHELL_PATH, fill: `url(#${id}-shell)`, class: "shell" }, chassis);
+    const trimPathEl = node("path", { d: TRIM_PATH, fill: `url(#${id}-trim)`, class: "trim" }, chassis);
     // Тонкая неоновая/контурная обводка корпуса и 3D-рёбер рукояток
     const contours = node("g", { class: "contours", filter: `url(#${id}-line-glow)` }, chassis);
-    node("path", { d: SHELL_PATH, class: "shell-outline" }, contours);
-    node("path", { d: TRIM_PATH, class: "trim-seam" }, contours);
-    for (const d of GRIP_RIBS) {
-      node("path", { d, class: "grip-rib" }, contours);
-    }
+    const shellOutlineEl = node("path", { d: SHELL_PATH, class: "shell-outline" }, contours);
+    const trimSeamEl = node("path", { d: TRIM_PATH, class: "trim-seam" }, contours);
+    const gripRibEls = GRIP_RIBS.map((d) => node("path", { d, class: "grip-rib" }, contours));
 
     // ---------- Тачпад с точечной матрицей ----------
     const touchGroup = node("g", { class: "touchpad-group" }, svg);
-    node("path", { d: TOUCHPAD_PATH, fill: `url(#${id}-touch)`, class: "touchpad-surface" }, touchGroup);
-    node("path", { d: TOUCHPAD_PATH, fill: `url(#${id}-dots)`, class: "touchpad-dots" }, touchGroup);
+    const touchSurfaceEl = node("path", { d: TOUCHPAD_PATH, fill: `url(#${id}-touch)`, class: "touchpad-surface" }, touchGroup);
+    const touchDotsEl = node("path", { d: TOUCHPAD_PATH, fill: `url(#${id}-dots)`, class: "touchpad-dots" }, touchGroup);
     buttons.touchpad = node("path", { d: TOUCHPAD_PATH, class: "btn-press touchpad-press" }, touchGroup);
 
     // Световоды lightbar: базовая канавка + чертёжное/пользовательское свечение
     const lightSlot = node("g", { class: "lightbar-slot" }, svg);
-    for (const d of LIGHTBAR_PATHS) {
-      node("path", { d }, lightSlot);
-    }
+    const lightSlotPaths = LIGHTBAR_PATHS.map((d) => node("path", { d }, lightSlot));
     const light = node("g", { class: "lightbar default-wire" }, svg);
+    const lightGlowPaths = [];
+    const lightCorePaths = [];
     for (const d of LIGHTBAR_PATHS) {
-      node("path", { d, class: "glow", filter: `url(#${id}-glow)` }, light);
-      node("path", { d, class: "core" }, light);
+      lightGlowPaths.push(node("path", { d, class: "glow", filter: `url(#${id}-glow)` }, light));
+      lightCorePaths.push(node("path", { d, class: "core" }, light));
     }
 
     // 5 индикаторов игрока под тачпадом
+    const ledsGroup = node("g", { class: "player-leds-group" }, svg);
     const leds = [0, 1, 2, 3, 4].map((i) =>
-      node("circle", { cx: 468 + i * 16, cy: 266, r: 2.8, class: "led" }, svg));
+      node("circle", { cx: 468 + i * 16, cy: 266, r: 2.8, class: "led" }, ledsGroup));
 
     // Решётка динамика (5 + 4 аккуратные точки точно по центру)
     const speaker = node("g", { class: "speaker" }, svg);
@@ -378,18 +436,21 @@ window.PadView = (function () {
     buttons.ps = psGroup;
 
     // Кнопка микрофона (Mute) и мини-значок точно по центру
-    const micGroup = node("g", { class: "mic-btn" }, svg);
+    const micWrapper = node("g", { class: "mic-wrapper" }, svg);
+    const micGroup = node("g", { class: "mic-btn" }, micWrapper);
     rect(micGroup, [486, 353, 28, 8, 4], { class: "mic-body" });
     buttons.mic = micGroup;
     node("path", {
       d: "M 497.5 368 A 2.5 2.5 0 0 1 502.5 368 V 370.5 A 2.5 2.5 0 0 1 497.5 370.5 Z M 495.5 370 A 4.5 4.5 0 0 0 504.5 370 M 500 374.5 V 377",
       class: "micro-mark",
-    }, svg);
+    }, micWrapper);
 
     // Аналоговые стики с 3D-колодцем и рифлёной накаткой
     const sticks = {};
+    const stickUnits = {};
     for (const [side, [cx, cy]] of Object.entries(STICKS)) {
       const unit = node("g", { class: "stick-unit" }, svg);
+      stickUnits[side] = unit;
       node("circle", { cx, cy, r: 52, fill: `url(#${id}-well)`, class: "stick-well" }, unit);
       node("circle", { cx, cy, r: 44, class: "stick-well-inner" }, unit);
       const cap = node("g", { class: "cap" }, unit);
@@ -424,21 +485,31 @@ window.PadView = (function () {
     const touches = [0, 1].map(() =>
       node("circle", { r: 12, class: "finger", visibility: "hidden" }, fingers));
 
-    // Чертёжные выноски и подписи (видны на «Обзоре» в режиме «Схема»)
+    // Чертёжные выноски и подписи (видны на «Обзоре» во всех темах, локализуются)
+    const calloutEls = [];
+    function fillCalloutLines(label, item, textLines) {
+      label.replaceChildren();
+      textLines.forEach((line, idx) => {
+        const tspan = node("tspan", { x: item.x, dy: idx === 0 ? "0" : "15" }, label);
+        tspan.textContent = line;
+      });
+    }
     if (hasCallouts) {
       const calloutLayer = node("g", { class: "callouts", "aria-hidden": "true" }, svg);
       for (const item of CALLOUTS) {
-        node("path", { d: item.line, class: "callout-line" }, calloutLayer);
+        const group = node("g", {
+          class: item.edgeOnly ? "callout-item callout-edge" : "callout-item",
+          visibility: item.edgeOnly ? "hidden" : "visible",
+        }, calloutLayer);
+        node("path", { d: item.line, class: "callout-line" }, group);
         const label = node("text", {
           x: item.x,
           y: item.y,
           "text-anchor": item.anchor,
           class: "callout-text",
-        }, calloutLayer);
-        item.lines.forEach((line, idx) => {
-          const tspan = node("tspan", { x: item.x, dy: idx === 0 ? "0" : "15" }, label);
-          tspan.textContent = line;
-        });
+        }, group);
+        fillCalloutLines(label, item, item.lines);
+        calloutEls.push({ item, label, group });
       }
     }
 
@@ -533,9 +604,62 @@ window.PadView = (function () {
       }
     }
 
-    /** Показывает дополнительные кнопки при DualSense Edge. */
+    /** Адаптирует 3-уровневую SVG-схему под модель: DualSense / Edge, DualShock 4, Universal (Switch Pro / HID). */
     function setModel(model) {
-      edgeGroup.setAttribute("visibility", model === "dualsense-edge" ? "visible" : "hidden");
+      const m = model || "dualsense";
+      const isEdge = m === "dualsense-edge";
+      const isDs4 = m === "dualshock4";
+      const isUniversal = m === "switch-pro" || m === "generic-hid";
+      const isDs = !isDs4 && !isUniversal;
+
+      svg.dataset.modelTier = isDs4 ? "dualshock4" : isUniversal ? "universal" : "dualsense";
+
+      // Силуэт корпуса и двухцветная вставка
+      const shellD = isDs4 ? DS4_SHELL_PATH : isUniversal ? UNIVERSAL_SHELL_PATH : SHELL_PATH;
+      shellPathEl.setAttribute("d", shellD);
+      shellOutlineEl.setAttribute("d", shellD);
+      trimPathEl.setAttribute("visibility", isDs ? "visible" : "hidden");
+      trimSeamEl.setAttribute("visibility", isDs ? "visible" : "hidden");
+      gripRibEls.forEach((el) => el.setAttribute("visibility", isDs ? "visible" : "hidden"));
+
+      // Тачпад и lightbar
+      const touchD = isDs4 ? DS4_TOUCHPAD_PATH : TOUCHPAD_PATH;
+      touchClipPath.setAttribute("d", touchD);
+      touchSurfaceEl.setAttribute("d", touchD);
+      touchDotsEl.setAttribute("d", touchD);
+      buttons.touchpad.setAttribute("d", touchD);
+      touchGroup.setAttribute("visibility", isUniversal ? "hidden" : "visible");
+
+      const lbPaths = isDs4 ? DS4_LIGHTBAR_PATHS : LIGHTBAR_PATHS;
+      lightSlotPaths.forEach((el, i) => el.setAttribute("d", lbPaths[i]));
+      lightGlowPaths.forEach((el, i) => el.setAttribute("d", lbPaths[i]));
+      lightCorePaths.forEach((el, i) => el.setAttribute("d", lbPaths[i]));
+      lightSlot.setAttribute("visibility", isUniversal ? "hidden" : "visible");
+      light.setAttribute("visibility", isUniversal ? "hidden" : "visible");
+
+      // Индикаторы игрока, динамик и микрофон DualSense
+      ledsGroup.setAttribute("visibility", isDs ? "visible" : "hidden");
+      speaker.setAttribute("visibility", isUniversal ? "hidden" : "visible");
+      micWrapper.setAttribute("visibility", isDs ? "visible" : "hidden");
+
+      // Асимметричная раскладка для Switch Pro / Universal Gamepad (левый стик сверху, крестовина снизу)
+      if (isUniversal) {
+        stickUnits.l.setAttribute("transform", "translate(-112 -96)");
+        dpadGroup.setAttribute("transform", "translate(112 96)");
+      } else {
+        stickUnits.l.removeAttribute("transform");
+        dpadGroup.removeAttribute("transform");
+      }
+
+      // Лепестки и Fn-кнопки DualSense Edge + выноски
+      edgeGroup.setAttribute("visibility", isEdge ? "visible" : "hidden");
+      for (const { item, group } of calloutEls) {
+        if (item.edgeOnly) {
+          group.setAttribute("visibility", isEdge ? "visible" : "hidden");
+        } else if (item.key === "touchpad") {
+          group.setAttribute("visibility", isUniversal ? "hidden" : "visible");
+        }
+      }
     }
 
     /** Подсвечивает светодиод кнопки микрофона, когда микрофон выключен. */
@@ -550,6 +674,15 @@ window.PadView = (function () {
       }
     }
 
-    return { setInput, setLight, setPlayers, mark, setModel, setMicMuted, setPartLabels };
+    /** Обновляет переводы выносок на схеме (при старте и смене языка). */
+    function setCalloutLabels(getLabel) {
+      for (const { item, label } of calloutEls) {
+        const raw = getLabel(item.key);
+        const lines = raw ? String(raw).split("\n") : item.lines;
+        fillCalloutLines(label, item, lines);
+      }
+    }
+
+    return { setInput, setLight, setPlayers, mark, setModel, setMicMuted, setPartLabels, setCalloutLabels };
   };
 })();

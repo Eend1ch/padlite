@@ -5,14 +5,15 @@ use std::sync::mpsc::Sender;
 use std::time::Instant;
 
 use padlite_core::{
-    write_allowed, Bus, Model, MouseMap, PadId, PadState, Profile, Request, RequestBody,
-    ServerMessage, SettingField, Settings, PROTOCOL_VERSION,
+    starter_profiles, write_allowed, Bus, Config, HapticsStatus, MouseMap, PadId, PadState,
+    Profile, Request, RequestBody, ServerMessage, SettingField, Settings, PROTOCOL_VERSION,
 };
-use padlite_device::{bluetooth_disconnect, DeviceKey};
+use padlite_device::{bluetooth_disconnect, AudioHaptics, DeviceKey, HapticsTarget};
 
 use crate::foreground::Foreground;
 use crate::monitor::read_battery;
 use crate::store;
+use crate::udp::UdpListener;
 
 use super::{
     battery_view, failure, ok, tip, Changes, Engine, PowerOff, HOLD_PS, POWER_OFF_WAIT,
@@ -46,6 +47,123 @@ impl Engine {
         }
     }
 
+    /// Запускает или останавливает локальный UDP Telemetry API (Tier 2).
+    pub(super) fn sync_udp(&mut self) {
+        if !self.config.udp_enabled {
+            self.udp = None;
+            if self.udp_override.take().is_some() {
+                self.sources.values_mut().for_each(|s| s.dirty = true);
+            }
+            return;
+        }
+        let port = self.config.udp_port;
+        if self.udp.as_ref().is_some_and(|u| u.port() == port) {
+            return;
+        }
+        self.udp = None;
+        match UdpListener::start(port, self.commands.clone(), self.events.clone()) {
+            Ok(listener) => self.udp = Some(listener),
+            Err(error) => log!("UDP API на порту {port} не запустился: {error}."),
+        }
+    }
+
+    /// Синхронизирует живой тюнинг стиков/гироскопа/Edge с `Mouse`, `SmartReload` и `live_tuning.json`.
+    pub(super) fn sync_tuning(&mut self) {
+        let passthrough = self.effective.native_passthrough == Some(true);
+        let live_tuning = (!passthrough)
+            .then_some(self.effective.tuning.as_ref())
+            .flatten();
+        self.store.save_live_tuning(live_tuning);
+        if let Ok(mut guard) = self.smart_reload_cfg.lock() {
+            *guard = if passthrough {
+                None
+            } else {
+                self.effective.smart_reload.clone()
+            };
+        }
+        if let Ok(mut guard) = self.edge_remap_cfg.lock() {
+            *guard = live_tuning
+                .map(|t| t.edge_remap.clone())
+                .unwrap_or_default();
+        }
+        self.sync_mouse();
+        self.sync_haptics();
+    }
+
+    /// Синхронизирует движок USB Audio Haptics (WASAPI Loopback) с настройками и активными геймпадами.
+    pub(super) fn sync_haptics(&mut self) {
+        let cfg = self.effective.audio_haptics.clone().unwrap_or_default();
+        let passthrough = self.effective.native_passthrough == Some(true);
+        let pads = self.registry.pads();
+        let has_supported_pad = pads
+            .iter()
+            .any(|p| p.active.model.capabilities().audio_haptics);
+        let usb_connected = pads
+            .iter()
+            .any(|p| p.active.model.capabilities().audio_haptics && p.active.bus == Bus::Usb);
+
+        if !cfg.enabled {
+            if self.haptics.take().is_some() {
+                self.changed = true;
+            }
+            return;
+        }
+
+        if self.haptics.is_none() {
+            match AudioHaptics::start(self.events.clone()) {
+                Ok(engine) => self.haptics = Some(engine),
+                Err(error) => {
+                    log!("USB Audio Haptics не запустился: {error}.");
+                    return;
+                }
+            }
+        }
+        if let Some(engine) = &self.haptics {
+            engine.update(HapticsTarget {
+                config: cfg,
+                has_supported_pad,
+                usb_connected,
+                passthrough,
+            });
+        }
+    }
+
+    pub(super) fn current_haptics_status(&self) -> HapticsStatus {
+        let enabled = self
+            .effective
+            .audio_haptics
+            .as_ref()
+            .is_some_and(|c| c.enabled);
+        if !enabled {
+            return HapticsStatus::Off;
+        }
+        if let Some(engine) = &self.haptics {
+            return engine.status();
+        }
+        HapticsStatus::Off
+    }
+
+    /// Переключает на следующий профиль по кругу (для DualSense Edge Fn/лепестков).
+    pub(super) fn cycle_next_profile(&mut self) {
+        if self.config.profiles.is_empty() {
+            return;
+        }
+        let next_name = match self.config.active_profile.as_deref() {
+            None => self.config.profiles[0].name.clone(),
+            Some(cur) => {
+                let idx = self
+                    .config
+                    .profiles
+                    .iter()
+                    .position(|p| p.name.eq_ignore_ascii_case(cur))
+                    .map(|i| (i + 1) % self.config.profiles.len())
+                    .unwrap_or(0);
+                self.config.profiles[idx].name.clone()
+            }
+        };
+        let _ = self.activate_profile(0, Some(&next_name));
+    }
+
     /// Пересчитывает профиль активного окна и действующие настройки. `true`: они
     /// изменились и их надо записать в геймпады.
     pub(super) fn refresh_effective(&mut self) -> bool {
@@ -67,6 +185,9 @@ impl Engine {
             self.animation_start = Instant::now();
         }
         self.effective = effective;
+        self.udp_override = None;
+        self.smart_reload_until = None;
+        self.sync_tuning();
         self.changed = true;
         true
     }
@@ -78,14 +199,36 @@ impl Engine {
         if patch.light.is_some() {
             self.animation_start = Instant::now();
         }
+        // Если был активен профиль, сохраняем все его остальные настройки в базе,
+        // чтобы изменение одного параметра не сбрасывало остальную конфигурацию пресета.
+        if self.config.active_profile.is_some() || self.auto_profile.is_some() {
+            self.config.settings = self.effective.clone();
+        }
         self.config.settings.merge(patch);
         self.config.active_profile = None;
         self.reconfigure(id, true)
     }
 
     fn clear_settings(&mut self, id: u64, fields: &[SettingField]) -> ServerMessage {
+        if self.config.active_profile.is_some() || self.auto_profile.is_some() {
+            self.config.settings = self.effective.clone();
+        }
         self.config.settings.clear(fields);
         self.config.active_profile = None;
+        self.reconfigure(id, true)
+    }
+
+    /// Полностью сбрасывает все настройки и профили к заводским значениям по умолчанию
+    /// (восстанавливая 4 встроенных стартовых пресета и очищая эффекты на геймпаде).
+    fn reset_all(&mut self, id: u64) -> ServerMessage {
+        self.config = Config::default();
+        self.store.seed_starter_profiles(&mut self.config);
+        self.udp_override = None;
+        self.smart_reload_until = None;
+        self.auto_profile = None;
+        self.set_mic(self.config.mic_button);
+        self.sync_udp();
+        self.mouse.resume();
         self.reconfigure(id, true)
     }
 
@@ -101,6 +244,27 @@ impl Engine {
             self.reconfigure(id, false)
         } else {
             failure(id, "bad_value", "такого профиля нет")
+        }
+    }
+
+    fn rename_profile(&mut self, id: u64, old_name: &str, new_name: &str) -> ServerMessage {
+        match self.config.rename_profile(old_name, new_name) {
+            Ok(()) => self.reconfigure(id, false),
+            Err(reason) => failure(id, "bad_value", reason),
+        }
+    }
+
+    fn duplicate_profile(&mut self, id: u64, name: &str) -> ServerMessage {
+        match self.config.duplicate_profile(name) {
+            Ok(_) => self.reconfigure(id, false),
+            Err(reason) => failure(id, "bad_value", reason),
+        }
+    }
+
+    fn load_starter_profiles(&mut self, id: u64) -> ServerMessage {
+        match self.config.import_profiles(starter_profiles()) {
+            Ok(()) => self.reconfigure(id, false),
+            Err(reason) => failure(id, "bad_value", reason),
         }
     }
 
@@ -151,9 +315,15 @@ impl Engine {
             autostart,
             auto_switch,
             mouse,
+            minimize_to_tray,
+            udp_enabled,
+            udp_port,
         } = changes;
         if low_battery_percent.is_some_and(|p| p > 100) {
             return failure(id, "bad_value", "порог заряда: от 0 до 100");
+        }
+        if udp_port.is_some_and(|p| p < 1024) {
+            return failure(id, "bad_value", "UDP-порт: от 1024 до 65535");
         }
         if let Some(Err(reason)) = mouse.as_ref().map(MouseMap::validate) {
             return failure(id, "bad_value", reason);
@@ -170,6 +340,19 @@ impl Engine {
         if let Some(on) = mic_button {
             self.config.mic_button = on;
             self.set_mic(on);
+        }
+        if let Some(on) = minimize_to_tray {
+            self.config.minimize_to_tray = on;
+        }
+        let udp_changed = udp_enabled.is_some() || udp_port.is_some();
+        if let Some(on) = udp_enabled {
+            self.config.udp_enabled = on;
+        }
+        if let Some(port) = udp_port {
+            self.config.udp_port = port;
+        }
+        if udp_changed {
+            self.sync_udp();
         }
         if let Some(map) = mouse {
             self.config.mouse = map;
@@ -233,6 +416,9 @@ impl Engine {
                 autostart,
                 auto_switch,
                 mouse,
+                minimize_to_tray,
+                udp_enabled,
+                udp_port,
             } => self.configure(
                 id,
                 Changes {
@@ -242,6 +428,9 @@ impl Engine {
                     autostart,
                     auto_switch,
                     mouse,
+                    minimize_to_tray,
+                    udp_enabled,
+                    udp_port,
                 },
             ),
             RequestBody::PowerOff { pad } => return self.start_power_off(id, PadId(pad), reply),
@@ -249,8 +438,14 @@ impl Engine {
             RequestBody::Shutdown => ok(id),
             RequestBody::SaveProfile { profile } => self.save_profile(id, profile),
             RequestBody::DeleteProfile { name } => self.delete_profile(id, &name),
+            RequestBody::RenameProfile { old_name, new_name } => {
+                self.rename_profile(id, &old_name, &new_name)
+            }
+            RequestBody::DuplicateProfile { name } => self.duplicate_profile(id, &name),
+            RequestBody::LoadStarterProfiles => self.load_starter_profiles(id),
             RequestBody::ActivateProfile { name } => self.activate_profile(id, name.as_deref()),
             RequestBody::ImportProfiles { profiles } => self.import_profiles(id, profiles),
+            RequestBody::ResetAll => self.reset_all(id),
         };
         // клиент мог уже уйти
         let _ = reply.send(response);
@@ -345,11 +540,7 @@ impl Engine {
                 let (percent, status) = battery_view(battery.as_ref());
                 PadState {
                     id: pad.id.0,
-                    model: match pad.active.model {
-                        Model::DualSense => "dualsense",
-                        Model::DualSenseEdge => "dualsense-edge",
-                    }
-                    .into(),
+                    model: pad.active.model.slug().into(),
                     bus: match pad.active.bus {
                         Bus::Usb => "usb",
                         Bus::Bluetooth => "bt",
@@ -358,6 +549,8 @@ impl Engine {
                     full: pad.active.bus == Bus::Usb || source.is_some_and(|s| s.full_seen),
                     battery_percent: percent,
                     charging: status.into(),
+                    verified: pad.active.model.is_verified(),
+                    capabilities: pad.active.model.capabilities(),
                 }
             })
             .collect();
@@ -371,6 +564,7 @@ impl Engine {
             auto_profile: self.auto_profile.clone(),
             problems: self.problem_lines(),
             mouse_paused: self.mouse.paused(),
+            haptics_status: self.current_haptics_status().as_str().into(),
         }
     }
 
@@ -409,8 +603,15 @@ impl Engine {
         if let Some(pipe) = &self.pipe {
             pipe.publish(&state);
         }
-        if let ServerMessage::State { pads, config, .. } = &state {
-            self.tray.set_tip(tip(pads));
+        if let ServerMessage::State {
+            pads,
+            config,
+            auto_profile,
+            ..
+        } = &state
+        {
+            let active_name = auto_profile.as_deref().or(config.active_profile.as_deref());
+            self.tray.set_tip(tip(pads, active_name));
             self.tray.set_profiles(
                 config.profiles.iter().map(|p| p.name.clone()).collect(),
                 config.active_profile.clone(),

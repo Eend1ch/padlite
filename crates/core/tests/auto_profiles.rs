@@ -186,6 +186,7 @@ fn state_new_fields_round_trip() {
         auto_profile: Some("Игра".into()),
         problems: vec!["не удалось записать".into()],
         mouse_paused: false,
+        haptics_status: "off".into(),
     };
     let line = state.to_line();
     let j: Value = serde_json::from_str(&line).unwrap();

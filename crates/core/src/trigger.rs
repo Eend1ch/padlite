@@ -54,6 +54,7 @@ pub struct TriggerError;
 
 pub const TRIGGER_PRESETS: &[&str] = &[
     "off",
+    "rigid_wall",
     "soft",
     "hard",
     "weapon",
@@ -217,6 +218,10 @@ impl TriggerEffect {
     pub fn preset(name: &str) -> Option<TriggerEffect> {
         Some(match name {
             "off" => Self::Off,
+            "rigid_wall" => Self::Feedback {
+                position: 1,
+                strength: 8,
+            },
             "soft" => Self::Feedback {
                 position: 2,
                 strength: 2,

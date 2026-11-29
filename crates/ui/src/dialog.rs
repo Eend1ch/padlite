@@ -7,11 +7,10 @@ use windows_sys::Win32::UI::Controls::Dialogs::{
     OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
 
-#[derive(Clone, Copy)]
 pub enum Kind {
     Open,
     Save {
-        name: &'static str,
+        name: String,
         extension: &'static str,
     },
 }
@@ -39,7 +38,7 @@ fn show(owner: usize, kind: Kind, title: &str, filter: &str) -> Option<String> {
     if let Kind::Save {
         name,
         extension: ext,
-    } = kind
+    } = &kind
     {
         for (to, from) in file.iter_mut().zip(name.encode_utf16()) {
             *to = from;

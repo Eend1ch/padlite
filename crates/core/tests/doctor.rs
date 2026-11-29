@@ -9,6 +9,8 @@ fn pad(bus: &str, full: bool, percent: Option<u8>, charging: &str) -> PadState {
         full,
         battery_percent: percent,
         charging: charging.into(),
+        verified: true,
+        capabilities: Model::DualSense.capabilities(),
     }
 }
 

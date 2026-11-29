@@ -30,7 +30,12 @@ window.PadLiteBridge = window.PadLiteBridge || (function () {
       stickCircle: absent,
       doctor: absent,
       exportProfiles: absent,
+      exportProfileOne: absent,
       pickProfiles: absent,
+      runningApps: () => Promise.resolve([]),
+      startMenuStatus: () => Promise.resolve(false),
+      setStartMenuShortcut: (enabled) => Promise.resolve(Boolean(enabled)),
+      setCloseToTray: () => Promise.resolve(),
       keyNames: () => Promise.resolve([]),
     };
   }
@@ -74,8 +79,13 @@ window.PadLiteBridge = window.PadLiteBridge || (function () {
     doctor: (facts) => invoke("doctor", facts),
     // результат: false, если пользователь отменил
     exportProfiles: (profiles) => invoke("profiles_export", { profiles }),
+    exportProfileOne: (profile) => invoke("profile_export_one", { profile }),
     // результат: профили или null
     pickProfiles: () => invoke("profiles_pick"),
+    runningApps: () => invoke("running_apps"),
+    startMenuStatus: () => invoke("start_menu_status"),
+    setStartMenuShortcut: (enabled) => invoke("set_start_menu_shortcut", { enabled }),
+    setCloseToTray: (enabled) => invoke("set_close_to_tray", { enabled }),
     keyNames: () => invoke("key_names"),
   };
 })();

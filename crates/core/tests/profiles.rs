@@ -46,6 +46,7 @@ fn base() -> Settings {
         player_leds: Some(1),
         left_trigger: Some(TriggerEffect::Off),
         right_trigger: None,
+        ..Default::default()
     }
 }
 
@@ -503,6 +504,7 @@ fn state_carries_profiles() {
         auto_profile: None,
         problems: Vec::new(),
         mouse_paused: false,
+        haptics_status: "off".into(),
     };
     let line = state.to_line();
     assert!(!line.contains('\n'));
