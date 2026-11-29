@@ -1,48 +1,51 @@
-/* PadLite — дизайн-система (4 уровня поверхностей, оффлайн, строгий CSP) */
+/* PadLite — дизайн-система «Anodized Titanium» (оффлайн, строгий CSP) */
 
 :root {
   color-scheme: dark;
 
-  /* 4 уровня тёмных поверхностей */
-  --bg: #0c0d10;
-  --side: #111318;
-  --panel: #161921;
-  --raised: #1e222d;
-  --raised-hover: #252b38;
-  --inset: #101218;
+  /* 4 уровня ахроматических титановых поверхностей */
+  --bg: #0e0e10;
+  --side: #121214;
+  --side-line: #222225;
+  --panel: #161618;
+  --raised: #202024;
+  --raised-hover: #28282d;
+  --inset: #111113;
+  --track: #242428;
 
-  /* Границы и 1px верхний блик */
-  --line: rgba(255, 255, 255, 0.075);
-  --line-strong: rgba(255, 255, 255, 0.14);
+  /* Границы и 1px верхний блик анодированного металла */
+  --line: #26262a;
+  --line-strong: #323238;
   --sheen: rgba(255, 255, 255, 0.08);
 
   /* Текст */
-  --text: #f2f4f8;
-  --text-soft: #c4cbd8;
-  --dim: #8892a6;
+  --text: #f4f4f5;
+  --text-soft: #b8b8bf;
+  --dim: #8e8e93;
+  --muted: #58585e;
 
-  /* Акцент: спокойный холодный металлик / ice-blue + высококонтрастный primary */
-  --accent: #73b0ff;
-  --accent-strong: #4f94f0;
-  --accent-bg: rgba(115, 176, 255, 0.12);
-  --accent-line: rgba(115, 176, 255, 0.36);
-  --focus: rgba(115, 176, 255, 0.72);
+  /* Акцент: Champagne Platinum & чистое серебро */
+  --accent: #e4d4a7;
+  --accent-strong: #d4c292;
+  --accent-bg: rgba(228, 212, 167, 0.08);
+  --accent-line: rgba(228, 212, 167, 0.28);
+  --focus: rgba(228, 212, 167, 0.55);
 
-  --primary-bg: #eef2f8;
+  --primary-bg: #f4f4f5;
   --primary-hover: #ffffff;
-  --primary-active: #dce3ee;
-  --primary-text: #0c0d10;
+  --primary-active: #d4d4d8;
+  --primary-text: #0e0e10;
 
-  /* Статусы */
-  --good: #3dd68c;
-  --good-bg: rgba(61, 214, 140, 0.1);
-  --good-line: rgba(61, 214, 140, 0.3);
-  --warn: #e9b149;
-  --warn-bg: rgba(233, 177, 73, 0.09);
-  --warn-line: rgba(233, 177, 73, 0.34);
-  --bad: #f26c68;
-  --bad-bg: rgba(242, 108, 104, 0.1);
-  --bad-line: rgba(242, 108, 104, 0.36);
+  /* Статусы: Champagne Platinum для активного/нормального состояния */
+  --good: #e4d4a7;
+  --good-bg: rgba(228, 212, 167, 0.08);
+  --good-line: rgba(228, 212, 167, 0.25);
+  --warn: #d9a75a;
+  --warn-bg: rgba(217, 167, 90, 0.08);
+  --warn-line: rgba(217, 167, 90, 0.28);
+  --bad: #e06c68;
+  --bad-bg: rgba(224, 108, 104, 0.09);
+  --bad-line: rgba(224, 108, 104, 0.32);
 
   --radius: 12px;
   --radius-sm: 8px;
@@ -51,106 +54,106 @@
 
 /* ---------- Темы векторного DualSense ---------- */
 :root[data-pad-skin="dark"] {
-  --pad-shell-top: #363c4b;
-  --pad-shell-mid: #232732;
-  --pad-shell-bot: #161922;
-  --pad-shell-stroke: rgba(255, 255, 255, 0.14);
+  --pad-shell-top: #323236;
+  --pad-shell-mid: #232327;
+  --pad-shell-bot: #17171a;
+  --pad-shell-stroke: rgba(255, 255, 255, 0.13);
   --pad-line-glow: rgba(0, 0, 0, 0);
-  --pad-rim: rgba(255, 255, 255, 0.16);
-  --pad-trim-top: #171a22;
-  --pad-trim-bot: #0e1016;
-  --pad-trim-seam: rgba(255, 255, 255, 0.09);
-  --pad-rib: rgba(255, 255, 255, 0.07);
-  --pad-touch-top: #2b303d;
-  --pad-touch-bot: #1c202a;
-  --pad-touch-stroke: rgba(255, 255, 255, 0.12);
-  --pad-dot-opacity: 0.16;
-  --pad-dot-color: #9fb0cc;
-  --pad-well-in: #090b0f;
-  --pad-well-mid: #11141c;
-  --pad-well-out: #1b202b;
-  --pad-cap-hi: #3a404f;
-  --pad-cap-mid: #222631;
-  --pad-cap-edge: #151821;
-  --pad-cap-dome: #1b1f29;
-  --pad-knurl: rgba(255, 255, 255, 0.14);
-  --pad-key-fill: #1b1f2a;
-  --pad-key-stroke: rgba(255, 255, 255, 0.17);
-  --pad-glyph: #cfd6e4;
+  --pad-rim: rgba(255, 255, 255, 0.15);
+  --pad-trim-top: #18181b;
+  --pad-trim-bot: #0e0e10;
+  --pad-trim-seam: rgba(255, 255, 255, 0.08);
+  --pad-rib: rgba(255, 255, 255, 0.06);
+  --pad-touch-top: #2a2a2f;
+  --pad-touch-bot: #1c1c20;
+  --pad-touch-stroke: rgba(255, 255, 255, 0.11);
+  --pad-dot-opacity: 0.14;
+  --pad-dot-color: #8e8e93;
+  --pad-well-in: #09090b;
+  --pad-well-mid: #121215;
+  --pad-well-out: #1d1d21;
+  --pad-cap-hi: #38383d;
+  --pad-cap-mid: #222226;
+  --pad-cap-edge: #151518;
+  --pad-cap-dome: #1b1b1f;
+  --pad-knurl: rgba(255, 255, 255, 0.13);
+  --pad-key-fill: #1c1c20;
+  --pad-key-stroke: rgba(255, 255, 255, 0.16);
+  --pad-glyph: #d4d4d8;
   --pad-micro: rgba(255, 255, 255, 0.34);
-  --pad-bed: rgba(0, 0, 0, 0.24);
-  --pad-shoulder-fill: #202532;
-  --pad-shoulder-stroke: rgba(255, 255, 255, 0.18);
-  --pad-shadow: rgba(0, 0, 0, 0.62);
+  --pad-bed: rgba(0, 0, 0, 0.26);
+  --pad-shoulder-fill: #202024;
+  --pad-shoulder-stroke: rgba(255, 255, 255, 0.16);
+  --pad-shadow: rgba(0, 0, 0, 0.68);
 }
 
 :root[data-pad-skin="white"] {
-  --pad-shell-top: #f2f4f9;
-  --pad-shell-mid: #dce1ec;
-  --pad-shell-bot: #bfc7d6;
-  --pad-shell-stroke: rgba(255, 255, 255, 0.72);
+  --pad-shell-top: #f4f4f5;
+  --pad-shell-mid: #e1e1e5;
+  --pad-shell-bot: #c6c6cc;
+  --pad-shell-stroke: rgba(255, 255, 255, 0.76);
   --pad-line-glow: rgba(0, 0, 0, 0);
   --pad-rim: rgba(255, 255, 255, 0.85);
-  --pad-trim-top: #232733;
-  --pad-trim-bot: #13161e;
-  --pad-trim-seam: rgba(15, 18, 26, 0.35);
-  --pad-rib: rgba(20, 26, 38, 0.15);
-  --pad-touch-top: #eef1f7;
-  --pad-touch-bot: #d4dae6;
-  --pad-touch-stroke: rgba(20, 24, 34, 0.2);
-  --pad-dot-opacity: 0.18;
-  --pad-dot-color: #6b768e;
-  --pad-well-in: #0c0e14;
-  --pad-well-mid: #151923;
-  --pad-well-out: #252b38;
-  --pad-cap-hi: #3f4555;
-  --pad-cap-mid: #252a36;
-  --pad-cap-edge: #161922;
-  --pad-cap-dome: #1e222d;
+  --pad-trim-top: #232327;
+  --pad-trim-bot: #141417;
+  --pad-trim-seam: rgba(14, 14, 16, 0.36);
+  --pad-rib: rgba(20, 20, 24, 0.14);
+  --pad-touch-top: #efefef;
+  --pad-touch-bot: #d8d8de;
+  --pad-touch-stroke: rgba(20, 20, 24, 0.2);
+  --pad-dot-opacity: 0.16;
+  --pad-dot-color: #71717a;
+  --pad-well-in: #0b0b0d;
+  --pad-well-mid: #161619;
+  --pad-well-out: #26262a;
+  --pad-cap-hi: #3c3c42;
+  --pad-cap-mid: #252529;
+  --pad-cap-edge: #161619;
+  --pad-cap-dome: #1e1e22;
   --pad-knurl: rgba(255, 255, 255, 0.18);
-  --pad-key-fill: #e8ecf4;
-  --pad-key-stroke: rgba(24, 30, 44, 0.24);
-  --pad-glyph: #353e52;
-  --pad-micro: rgba(34, 42, 58, 0.48);
-  --pad-bed: rgba(22, 28, 42, 0.08);
-  --pad-shoulder-fill: #242936;
-  --pad-shoulder-stroke: rgba(255, 255, 255, 0.24);
-  --pad-shadow: rgba(0, 0, 0, 0.56);
+  --pad-key-fill: #ebebee;
+  --pad-key-stroke: rgba(24, 24, 28, 0.24);
+  --pad-glyph: #34343a;
+  --pad-micro: rgba(34, 34, 40, 0.48);
+  --pad-bed: rgba(20, 20, 24, 0.08);
+  --pad-shoulder-fill: #242428;
+  --pad-shoulder-stroke: rgba(255, 255, 255, 0.22);
+  --pad-shadow: rgba(0, 0, 0, 0.6);
 }
 
 :root,
 :root[data-pad-skin="wire"] {
-  --pad-shell-top: rgba(17, 30, 62, 0.62);
-  --pad-shell-mid: rgba(10, 17, 40, 0.56);
-  --pad-shell-bot: rgba(6, 10, 24, 0.82);
-  --pad-shell-stroke: #6eb6e8;
-  --pad-line-glow: rgba(76, 201, 240, 0.42);
-  --pad-rim: rgba(168, 218, 220, 0.55);
-  --pad-trim-top: rgba(14, 26, 56, 0.55);
-  --pad-trim-bot: rgba(7, 13, 30, 0.72);
-  --pad-trim-seam: rgba(110, 182, 232, 0.52);
-  --pad-rib: rgba(110, 182, 232, 0.42);
-  --pad-touch-top: rgba(18, 34, 68, 0.52);
-  --pad-touch-bot: rgba(10, 18, 42, 0.68);
-  --pad-touch-stroke: rgba(120, 198, 242, 0.68);
-  --pad-dot-opacity: 0.46;
-  --pad-dot-color: #6cc4f2;
-  --pad-well-in: rgba(5, 10, 22, 0.88);
-  --pad-well-mid: rgba(12, 24, 50, 0.72);
-  --pad-well-out: rgba(38, 72, 122, 0.45);
-  --pad-cap-hi: rgba(38, 68, 118, 0.55);
-  --pad-cap-mid: rgba(14, 24, 48, 0.88);
-  --pad-cap-edge: rgba(8, 14, 30, 0.96);
-  --pad-cap-dome: rgba(12, 20, 42, 0.9);
-  --pad-knurl: rgba(168, 218, 220, 0.52);
-  --pad-key-fill: rgba(10, 17, 40, 0.55);
-  --pad-key-stroke: rgba(124, 190, 236, 0.65);
-  --pad-glyph: #a8dadc;
-  --pad-micro: rgba(168, 218, 220, 0.65);
-  --pad-bed: rgba(76, 201, 240, 0.03);
-  --pad-shoulder-fill: rgba(16, 30, 62, 0.65);
-  --pad-shoulder-stroke: #6eb6e8;
-  --pad-shadow: rgba(0, 5, 16, 0.68);
+  --pad-shell-top: rgba(36, 36, 42, 0.58);
+  --pad-shell-mid: rgba(24, 24, 28, 0.54);
+  --pad-shell-bot: rgba(14, 14, 16, 0.84);
+  --pad-shell-stroke: #a1a1aa;
+  --pad-line-glow: rgba(228, 212, 167, 0.18);
+  --pad-rim: rgba(244, 244, 245, 0.35);
+  --pad-trim-top: rgba(30, 30, 35, 0.54);
+  --pad-trim-bot: rgba(16, 16, 19, 0.72);
+  --pad-trim-seam: rgba(161, 161, 170, 0.42);
+  --pad-rib: rgba(161, 161, 170, 0.32);
+  --pad-touch-top: rgba(38, 38, 44, 0.52);
+  --pad-touch-bot: rgba(22, 22, 26, 0.68);
+  --pad-touch-stroke: rgba(228, 212, 167, 0.48);
+  --pad-dot-opacity: 0.36;
+  --pad-dot-color: #a1a1aa;
+  --pad-well-in: rgba(10, 10, 12, 0.88);
+  --pad-well-mid: rgba(22, 22, 26, 0.72);
+  --pad-well-out: rgba(54, 54, 62, 0.45);
+  --pad-cap-hi: rgba(56, 56, 64, 0.55);
+  --pad-cap-mid: rgba(24, 24, 28, 0.88);
+  --pad-cap-edge: rgba(14, 14, 16, 0.96);
+  --pad-cap-dome: rgba(20, 20, 24, 0.9);
+  --pad-knurl: rgba(212, 212, 216, 0.44);
+  --pad-key-fill: rgba(22, 22, 26, 0.58);
+  --pad-key-stroke: rgba(161, 161, 170, 0.55);
+  --pad-glyph: #d4d4d8;
+  --pad-micro: rgba(212, 212, 216, 0.58);
+  --pad-bed: rgba(255, 255, 255, 0.025);
+  --pad-shoulder-fill: rgba(30, 30, 36, 0.68);
+  --pad-shoulder-stroke: #a1a1aa;
+  --pad-shadow: rgba(0, 0, 0, 0.72);
 }
 
 /* ---------- База ---------- */
@@ -202,7 +205,7 @@ body {
   gap: 14px;
   padding: 16px 10px 12px;
   background: var(--side);
-  border-right: 1px solid var(--line);
+  border-right: 1px solid var(--side-line);
   min-height: 0;
   overflow-y: auto;
   user-select: none;
@@ -221,16 +224,16 @@ body {
   border-radius: 8px;
   display: grid;
   place-items: center;
-  background: linear-gradient(180deg, #242a38, #191d27);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-top-color: rgba(255, 255, 255, 0.18);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(180deg, #242428, #18181b);
+  border: 1px solid var(--line-strong);
+  border-top-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
 .brand svg {
   width: 17px;
   height: 17px;
-  fill: var(--accent);
+  fill: var(--text);
 }
 
 h1 {
@@ -247,6 +250,7 @@ nav {
 }
 
 nav button {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -264,17 +268,28 @@ nav button {
 }
 
 nav button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text-soft);
+  background: var(--raised);
+  color: var(--text);
   border-color: transparent;
 }
 
 nav button[aria-current="page"] {
   background: var(--raised);
   color: var(--text);
-  border-color: rgba(255, 255, 255, 0.07);
-  border-top-color: rgba(255, 255, 255, 0.11);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  border-color: var(--line);
+  border-top-color: var(--sheen);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
+}
+
+nav button[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
 }
 
 nav button[aria-current="page"] svg {
@@ -387,7 +402,7 @@ nav svg {
 .mini-bar {
   height: 3px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--track);
   overflow: hidden;
   margin-top: 2px;
 }
@@ -429,21 +444,19 @@ nav svg {
   box-shadow: none;
   font-size: 11.5px;
   font-weight: 500;
-  color: var(--accent);
-  opacity: 0.88;
+  color: var(--dim);
 }
 
 .side-support-link:hover:not(:disabled) {
   background: transparent;
   border-color: transparent;
-  color: #a8dadc;
-  opacity: 1;
+  color: var(--accent);
   text-decoration: underline;
 }
 
 .side-meta-sub {
   font-size: 11px;
-  opacity: 0.72;
+  color: var(--muted);
 }
 
 /* ---------- Основная область ---------- */
@@ -527,7 +540,7 @@ select:focus,
 textarea:focus {
   outline: none;
   border-color: var(--accent-line);
-  box-shadow: 0 0 0 3px rgba(115, 176, 255, 0.12);
+  box-shadow: 0 0 0 3px rgba(228, 212, 167, 0.1);
 }
 
 input[type="number"] {
@@ -537,7 +550,7 @@ input[type="number"] {
 
 input::placeholder,
 textarea::placeholder {
-  color: rgba(136, 146, 166, 0.56);
+  color: var(--muted);
 }
 
 /* Кастомный <select> (CSP-безопасный локальный chevron.svg) */
@@ -568,22 +581,23 @@ select::-ms-expand {
 }
 
 select option {
-  background: #181b24;
+  background: #161618;
   color: var(--text);
 }
 
-/* Кнопки (Linear / Apple) */
+/* Кнопки (Anodized Titanium) */
 button {
   cursor: pointer;
   font-weight: 500;
-  border-top-color: var(--sheen);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  border-color: var(--line-strong);
+  border-top-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
   transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
 }
 
 button:hover:not(:disabled) {
   background: var(--raised-hover);
-  border-color: var(--line-strong);
+  border-color: #3f3f46;
 }
 
 button:active:not(:disabled) {
@@ -633,17 +647,18 @@ button.danger-soft:hover:not(:disabled) {
 }
 
 button.link-btn {
-  padding: 2px 8px;
+  padding: 3px 10px;
   font-size: 12px;
-  background: transparent;
-  border-color: var(--line);
-  color: var(--accent);
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  color: var(--text);
   box-shadow: none;
 }
 
 button.link-btn:hover:not(:disabled) {
-  background: var(--accent-bg);
-  border-color: var(--accent-line);
+  background: var(--raised-hover);
+  border-color: #42424a;
+  color: #ffffff;
 }
 
 button:disabled,
@@ -679,8 +694,8 @@ label.toggle input[type="checkbox"] {
   margin: 0;
   flex: none;
   border-radius: 999px;
-  background: #272c3a;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--track);
+  border: 1px solid var(--line-strong);
   cursor: pointer;
   transition: background 0.18s ease, border-color 0.18s ease;
 }
@@ -693,19 +708,19 @@ label.toggle input[type="checkbox"]::before {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #cfd6e3;
+  background: #a1a1aa;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   transition: transform 0.18s ease, background 0.18s ease;
 }
 
 label.toggle input[type="checkbox"]:checked {
-  background: var(--accent-strong);
-  border-color: rgba(115, 176, 255, 0.55);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 label.toggle input[type="checkbox"]:checked::before {
   transform: translateX(16px);
-  background: #ffffff;
+  background: #0e0e10;
 }
 
 /* Кастомные чекбоксы (чистый CSS, без data: URI) */
@@ -735,7 +750,7 @@ label.check input[type="checkbox"] {
 }
 
 label.check input[type="checkbox"]:checked {
-  background: var(--accent-strong);
+  background: var(--accent);
   border-color: var(--accent);
 }
 
@@ -746,8 +761,8 @@ label.check input[type="checkbox"]:checked::after {
   top: 2px;
   width: 5px;
   height: 9px;
-  border-right: 2px solid #ffffff;
-  border-bottom: 2px solid #ffffff;
+  border-right: 2px solid #0e0e10;
+  border-bottom: 2px solid #0e0e10;
   transform: rotate(42deg);
 }
 
@@ -949,7 +964,7 @@ kbd {
 
 .banner.info-banner {
   border-color: var(--accent-line);
-  background: rgba(115, 176, 255, 0.06);
+  background: var(--accent-bg);
 }
 
 .banner.warn {
@@ -974,7 +989,7 @@ kbd {
   border-radius: var(--radius);
   border: 1px solid var(--line);
   border-left: 3px solid var(--warn);
-  background: linear-gradient(90deg, rgba(233, 177, 73, 0.07), rgba(22, 25, 33, 0.9) 35%);
+  background: linear-gradient(90deg, rgba(217, 167, 90, 0.07), rgba(22, 22, 24, 0.94) 35%);
 }
 
 .callout-title {
@@ -1090,11 +1105,11 @@ kbd {
 }
 
 .skin-swatch.dark {
-  background: #232732;
+  background: #232327;
 }
 
 .skin-swatch.white {
-  background: #e6ebf4;
+  background: #e4e4e7;
 }
 
 .skin-swatch.wire {
@@ -1110,14 +1125,14 @@ kbd {
   border-radius: var(--radius-lg);
   text-align: center;
   background:
-    radial-gradient(ellipse 58% 52% at 50% 47%, rgba(136, 174, 232, 0.13) 0%, rgba(72, 92, 128, 0.05) 48%, transparent 78%),
+    radial-gradient(ellipse 58% 52% at 50% 47%, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.012) 48%, transparent 78%),
     var(--panel);
 }
 
 :root[data-pad-skin="wire"] .stage {
   background:
-    radial-gradient(ellipse 56% 52% at 50% 46%, rgba(76, 201, 240, 0.11) 0%, rgba(20, 40, 82, 0.16) 46%, rgba(8, 12, 22, 0.92) 86%),
-    #090d16;
+    radial-gradient(ellipse 56% 52% at 50% 46%, rgba(228, 212, 167, 0.05) 0%, rgba(255, 255, 255, 0.02) 46%, rgba(14, 14, 16, 0.92) 86%),
+    #111113;
 }
 
 .stage figcaption {
@@ -1236,7 +1251,7 @@ kbd {
 
 .pad .lightbar-slot path {
   fill: none;
-  stroke: rgba(8, 14, 28, 0.72);
+  stroke: rgba(10, 10, 12, 0.78);
   stroke-width: 6.5;
   stroke-linecap: round;
 }
@@ -1248,13 +1263,14 @@ kbd {
   pointer-events: none;
 }
 
+/* Подсветка по умолчанию: стандартный синий PlayStation во всех скинах корпуса */
 .pad .lightbar.default-wire {
-  opacity: 0;
+  opacity: 1;
+  color: #2f55ff;
 }
 
 :root[data-pad-skin="wire"] .pad .lightbar.default-wire {
-  opacity: 1;
-  color: #4cc9f0;
+  color: #2f55ff;
 }
 
 .pad .lightbar .glow {
@@ -1346,7 +1362,7 @@ kbd {
 
 .pad .ps-glyph {
   fill: none;
-  stroke: #b9c3d4;
+  stroke: #b8b8bf;
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -1402,38 +1418,38 @@ kbd {
   fill: var(--accent-strong);
 }
 
-/* Активное нажатие на векторных кнопках */
+/* Активное нажатие на векторных кнопках (Champagne Platinum) */
 .pad .dpad-key.on .dpad-body,
 .pad .face-key.on .face-body,
 .pad .pill-btn.on .pill-body,
 .pad .mic-btn.on .mic-body,
 .pad .edge-key.on .edge-body {
-  fill: var(--accent-strong);
-  stroke: #d7e8ff;
+  fill: var(--accent);
+  stroke: #f5ebd0;
 }
 
 .pad .dpad-key.on .dpad-arrow {
-  fill: #ffffff;
+  fill: #0e0e10;
   opacity: 1;
 }
 
 .pad .face-key.on .glyph {
-  stroke: #ffffff;
+  stroke: #0e0e10;
 }
 
 .pad .ps-btn.on .ps-ring {
-  fill: var(--accent-strong);
-  stroke: #d7e8ff;
+  fill: var(--accent);
+  stroke: #f5ebd0;
 }
 
 .pad .ps-btn.on .ps-glyph {
-  stroke: #ffffff;
+  stroke: #0e0e10;
 }
 
 .pad .mic-btn.muted .mic-body {
   fill: var(--warn);
   stroke: #f8d48b;
-  filter: drop-shadow(0 0 5px rgba(233, 177, 73, 0.7));
+  filter: drop-shadow(0 0 5px rgba(217, 167, 90, 0.55));
 }
 
 .pad .edge-key text {
@@ -1446,7 +1462,7 @@ kbd {
 
 .pad .finger {
   fill: #ffffff;
-  fill-opacity: 0.9;
+  fill-opacity: 0.92;
   stroke: var(--accent);
   stroke-width: 4;
   pointer-events: none;
@@ -1462,12 +1478,12 @@ kbd {
 }
 
 .pad .shoulder .fill {
-  fill: #4cc9f0;
-  opacity: 0.78;
+  fill: var(--accent);
+  pointer-events: none;
 }
 
 .pad .shoulder text {
-  fill: #d8dfec;
+  fill: #d4d4d8;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -1476,15 +1492,15 @@ kbd {
 }
 
 .pad .shoulder .armed-dot {
-  fill: #4cc9f0;
+  fill: var(--accent);
   opacity: 0;
   transition: opacity 0.15s ease;
 }
 
 .pad .shoulder.armed .body {
-  stroke: #4cc9f0;
+  stroke: var(--accent);
   stroke-width: 2.2;
-  fill: rgba(76, 201, 240, 0.18);
+  fill: rgba(228, 212, 167, 0.14);
 }
 
 .pad .shoulder.armed .armed-dot {
@@ -1492,43 +1508,47 @@ kbd {
 }
 
 .pad .shoulder.armed text {
-  fill: #ffffff;
+  fill: #f4f4f5;
 }
 
 .pad .shoulder.on .body {
-  fill: var(--accent-strong);
-  stroke: #d7e8ff;
+  fill: var(--accent);
+  stroke: #f5ebd0;
 }
 
 .pad .shoulder.on text {
-  fill: #ffffff;
+  fill: #0e0e10;
 }
 
-/* Чертёжные выноски и подписи (видны в режиме «Схема») */
+/* Чертёжные выноски и подписи: видны на «Обзоре» во всех скинах корпуса */
 .pad .callouts {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.18s ease;
-}
-
-:root[data-pad-skin="wire"] .pad .callouts {
   opacity: 1;
+  pointer-events: none;
 }
 
 .pad .callout-line {
   fill: none;
-  stroke: rgba(168, 218, 220, 0.42);
+  stroke: rgba(161, 161, 170, 0.36);
   stroke-width: 1.15;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .pad .callout-text {
-  fill: #a8dadc;
+  fill: #a1a1aa;
   font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.08em;
-  opacity: 0.88;
+  opacity: 0.92;
+}
+
+:root[data-pad-skin="wire"] .pad .callout-line {
+  stroke: rgba(228, 212, 167, 0.32);
+}
+
+:root[data-pad-skin="wire"] .pad .callout-text {
+  fill: #c8c4b8;
+  opacity: 0.9;
 }
 
 /* Интерактивные зоны на «Обзоре» */
@@ -1594,7 +1614,7 @@ kbd {
 
 .cards li.active {
   border-color: var(--accent-line);
-  box-shadow: inset 0 0 0 1px rgba(115, 176, 255, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(228, 212, 167, 0.18);
 }
 
 .cards h3 {
@@ -1659,15 +1679,15 @@ progress {
   border: 0;
   border-radius: 999px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--track);
 }
 
 progress::-webkit-progress-bar {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--track);
 }
 
 progress::-webkit-progress-value {
-  background: var(--accent-strong);
+  background: var(--accent);
   border-radius: 999px;
 }
 
@@ -1814,9 +1834,10 @@ progress.battery.low::-webkit-progress-value {
 }
 
 .chips li.on {
-  background: var(--accent-strong);
+  background: var(--accent);
   border-color: var(--accent);
-  color: #ffffff;
+  color: #0e0e10;
+  font-weight: 600;
 }
 
 .sticks-row {
@@ -1854,8 +1875,8 @@ progress.battery.low::-webkit-progress-value {
   height: 10px;
   margin: -5px 0 0 -5px;
   border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 0 0 2px rgba(115, 176, 255, 0.45);
+  background: #f4f4f5;
+  box-shadow: 0 0 0 2px rgba(228, 212, 167, 0.45);
 }
 
 .stick-box figcaption {
@@ -2035,7 +2056,7 @@ progress.battery.low::-webkit-progress-value {
 }
 
 .circle-graph polygon {
-  fill: rgba(115, 176, 255, 0.24);
+  fill: rgba(228, 212, 167, 0.2);
   stroke: var(--accent);
   stroke-width: 0.025;
 }
@@ -2222,7 +2243,7 @@ progress.battery.low::-webkit-progress-value {
   padding: 34px 24px;
   border-radius: var(--radius);
   border: 1px dashed var(--line-strong);
-  background: rgba(22, 25, 33, 0.55);
+  background: rgba(22, 22, 24, 0.65);
 }
 
 .empty-state svg {
@@ -2509,7 +2530,7 @@ progress.battery.low::-webkit-progress-value {
 
 .support-btn:hover:not(:disabled) {
   border-color: var(--accent-line);
-  background: rgba(115, 176, 255, 0.1);
+  background: var(--raised-hover);
 }
 
 #lang-select {

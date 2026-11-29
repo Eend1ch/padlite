@@ -250,13 +250,9 @@ window.PadView = (function () {
     const lineGlow = node("filter", { id: `${id}-line-glow`, x: "-10%", y: "-10%", width: "120%", height: "120%" }, defs);
     node("feDropShadow", { dx: "0", dy: "0", stdDeviation: "3.5", class: "pad-line-glow" }, lineGlow);
 
-    // Клип для тачпада и для аналогового заполнения L2/R2
+    // Клип для тачпада
     const touchClip = node("clipPath", { id: `${id}-touch-clip` }, defs);
     node("path", { d: TOUCHPAD_PATH }, touchClip);
-    for (const name of ["l2", "r2"]) {
-      const clip = node("clipPath", { id: `${id}-${name}-clip` }, defs);
-      node("path", { d: SHOULDER_SHAPES[name].d }, clip);
-    }
 
     const buttons = {};
     const fills = {};
@@ -268,9 +264,7 @@ window.PadView = (function () {
       const group = node("g", { class: `shoulder shoulder-${name}` }, shoulderLayer);
       node("path", { d: shape.d, class: "body" }, group);
       if (name === "l2" || name === "r2") {
-        const [bx, by, bw, bh] = shape.bar;
-        const bar = node("g", { "clip-path": `url(#${id}-${name}-clip)` }, group);
-        fills[name] = rect(bar, [bx, by, 0, bh, 0], { class: "fill" });
+        fills[name] = node("path", { d: shape.d, class: "fill", opacity: "0" }, group);
         if (shape.dot) {
           node("circle", { cx: shape.dot[0], cy: shape.dot[1], r: 3.2, class: "armed-dot" }, group);
         }
@@ -498,8 +492,7 @@ window.PadView = (function () {
       moveStick("r", input ? input.rx : 127.5, input ? input.ry : 127.5);
       for (const name of ["l2", "r2"]) {
         const value = input ? input[name] : 0;
-        const maxW = SHOULDER_SHAPES[name].bar[2];
-        fills[name].setAttribute("width", ((value / 255) * maxW).toFixed(1));
+        fills[name].setAttribute("opacity", ((value / 255) * 0.85).toFixed(2));
       }
       touches.forEach((dot, i) => {
         const touch = input && input.touch[i];

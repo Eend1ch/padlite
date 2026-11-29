@@ -209,9 +209,9 @@ async function startDaemon() {
   }
 }
 
-/** Ввод нужен только в открытом разделе «Тест ввода» несвёрнутого окна. */
+/** Ввод нужен в разделах «Обзор» (живая модель) и «Тест ввода» несвёрнутого окна. */
 function wantsInput() {
-  return section === "check" && !minimized && !document.hidden;
+  return (section === "check" || section === "overview") && !minimized && !document.hidden;
 }
 
 /** Приводит подписку к открытому разделу. Запросы идут строго по одному:
@@ -528,6 +528,11 @@ function drawInput() {
   drawPending = false;
   const input = latestInput;
   if (!input) return;
+  // На «Обзоре» оживает только модель геймпада: остальные виджеты скрыты
+  if (section === "overview") {
+    overviewView.setInput(input);
+    return;
+  }
   $("check-wait").hidden = true;
   if ($("check-hz")) {
     if (latestHz > 0) {
@@ -576,6 +581,7 @@ function clearInput() {
   latestInput = null;
   latestHz = 0;
   checkView.setInput(null);
+  overviewView.setInput(null);
   $("check-wait").hidden = false;
   if ($("check-hz")) $("check-hz").hidden = true;
   for (const chip of $("buttons").children) {
@@ -997,13 +1003,15 @@ function renderNow() {
   const primaryPad = state.pads[0];
   const activeCheckPad = state.pads.find((p) => p.id === checkPad) || primaryPad;
   const primaryModel = primaryPad ? primaryPad.model : "dualsense";
-  setText($("light-now"), lightText(settings.light));
+  setText($("light-now"), settings.light ? lightText(settings.light) : t("light.default_ps"));
   setText($("leds-now"), ledsText(settings.player_leds));
   if ($("light-reset")) $("light-reset").disabled = !baseSettings.light && !settings.light;
   if ($("leds-reset")) {
     $("leds-reset").disabled = baseSettings.player_leds === undefined && settings.player_leds === undefined;
   }
-  if ($("overview-light")) setText($("overview-light"), lightText(settings.light));
+  if ($("overview-light")) {
+    setText($("overview-light"), settings.light ? lightText(settings.light) : t("light.default_ps"));
+  }
   triggers.forEach((tr) => {
     setText(tr.now, triggerText(settings[tr.key]));
     tr.reset.disabled = baseSettings[tr.key] === undefined && settings[tr.key] === undefined;
