@@ -7,7 +7,7 @@ fn main() {
         return;
     }
     let mut res = tauri_winres::WindowsResource::new();
-    res.set_icon("../ui/icons/icon.ico");
+    res.set_icon_with_id("../ui/icons/icon.ico", "1");
     if let Err(error) = res.compile() {
         println!("cargo:warning=не удалось вшить иконку в padlite-daemon: {error}");
     }

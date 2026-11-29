@@ -258,11 +258,16 @@ fn add_icon(window: HWND, context: &Context) {
     data.uFlags |= NIF_MESSAGE | NIF_ICON;
     data.uCallbackMessage = WM_ICON;
     data.Anonymous.uVersion = NOTIFYICON_VERSION_4;
-    // SAFETY: структура заполнена; сначала пробуем вшитую иконку PadLite (ID 1),
+    // SAFETY: структура заполнена; сначала пробуем вшитую иконку PadLite (ID 1 или IDI_APPLICATION),
     // при отсутствии ресурса откатываемся к системной.
     unsafe {
         let instance = GetModuleHandleW(null());
         let app_icon = LoadIconW(instance, std::ptr::without_provenance::<u16>(1));
+        let app_icon = if app_icon.is_null() {
+            LoadIconW(instance, IDI_APPLICATION)
+        } else {
+            app_icon
+        };
         data.hIcon = if app_icon.is_null() {
             LoadIconW(null_mut(), IDI_APPLICATION)
         } else {
