@@ -342,7 +342,7 @@ pub fn set_start_menu_shortcut(enabled: bool) -> Result<bool, String> {
         $s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:PADLITE_LNK); \
         $s.TargetPath = $env:PADLITE_EXE; \
         $s.WorkingDirectory = $env:PADLITE_DIR; \
-        $s.IconLocation = \"$env:PADLITE_EXE,0\"; \
+        $s.IconLocation = ($env:PADLITE_EXE + ',0'); \
         $s.Description = 'PadLite Controller Manager'; \
         $s.Save()";
     let status = Command::new("powershell.exe")

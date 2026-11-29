@@ -193,28 +193,21 @@ fn on_window_event(window: &Window, event: &WindowEvent, minimized: &AtomicBool)
         WindowEvent::Resized(_) => {
             let now = is_minimized(window.clone());
             if minimized.swap(now, Ordering::Relaxed) != now {
-                if now && window.state::<TrayPolicy>().0.load(Ordering::Relaxed) {
-                    // Сворачивание в трей: полностью закрываем WebView2 (~100 МБ -> 0 МБ),
-                    // остаётся только лёгкий `padlite-daemon` (~9 МБ) в системном трее.
-                    if let Ok(handle) = window.hwnd() {
-                        instance::unmark(handle.0);
-                    }
-                    let _ = window.state::<Link>().current().take();
-                    window.app_handle().exit(0);
-                    return;
-                }
-                // окно уже закрывается: получать некому
+                // Обычное сворачивание на панель задач (кнопка «_» или клик по панели задач):
+                // окно остаётся на панели задач и разворачивается обратно по клику.
                 let _ = window.emit(MINIMIZED, now);
             }
         }
         WindowEvent::CloseRequested { .. } => {
+            // Закрытие окна (крестик ✕): полностью выгружаем WebView2 (~100 МБ -> 0 МБ).
+            // Если включено «Сворачивать в трей при закрытии», в фоне остаётся только лёгкий `padlite-daemon` (~9 МБ).
             if let Ok(handle) = window.hwnd() {
                 instance::unmark(handle.0);
             }
             let close_to_tray = window.state::<TrayPolicy>().0.load(Ordering::Relaxed);
             let old_link = window.state::<Link>().current().take();
             if !close_to_tray {
-                // Если "Minimize to tray on close" выключено — чисто завершаем и daemon со сбросом железа.
+                // Если «Сворачивать в трей при закрытии» выключено — чисто завершаем и daemon со сбросом железа.
                 if let Some((_, client)) = &old_link {
                     let _ = client.send(RequestBody::Shutdown);
                 }

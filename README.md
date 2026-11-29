@@ -10,15 +10,15 @@ See `docs/HARDWARE_CHECKLIST.md` for what has been verified on real hardware vs.
 > **Note:** Release builds are not code-signed, so Windows SmartScreen may show a warning on first launch.
 
 ## Download & Quick Start
-> **[⬇ Download PadLite 1.1.0 for Windows x64 (~3.7 MB, portable ZIP)](https://github.com/Eend1ch/padlite/releases/latest/download/PadLite-1.1.0-win-x64.zip)**  
+> **[⬇ Download PadLite 1.1.1 for Windows x64 (~3.7 MB, portable ZIP)](https://github.com/Eend1ch/padlite/releases/latest/download/PadLite-1.1.1-win-x64.zip)**  
 > *(or browse [all releases & SHA-256 checksums](https://github.com/Eend1ch/padlite/releases/latest))*
 
-1. Click the link above to download `PadLite-1.1.0-win-x64.zip` (portable archive, no installer; full source code is in this repository).
+1. Click the link above to download `PadLite-1.1.1-win-x64.zip` (portable archive, no installer; full source code is in this repository).
 2. Extract to any folder (e.g. `D:\Apps\PadLite`) and run **`padlite-ui.exe`**.
 3. Windows 10/11 (x64) with WebView2 Runtime (preinstalled on modern Windows). No drivers, no admin rights.
 
 ## Why PadLite? (vs DS4Windows & DSX)
-| | **PadLite v1.1.0** | **DS4Windows** | **DSX (Steam)** |
+| | **PadLite v1.1.1** | **DS4Windows** | **DSX (Steam)** |
 |---|---|---|---|
 | **Price & License** | **Free, Open-Source (MIT)** | Free, Open-Source (GPL-3.0) | Paid, Closed-Source (+ paid DLCs) |
 | **Kernel Drivers & Audio Cables** | **0 kernel drivers · 0 virtual audio cables** (no UAC / no BSOD risk) | Requires **ViGEmBus + HidHide** | Requires **ViGEmBus / VirtualPad + VB-Cable** |
@@ -28,7 +28,7 @@ See `docs/HARDWARE_CHECKLIST.md` for what has been verified on real hardware vs.
 | **Stick Curves, Gyro & Edge** | **Real-time curves, deadzones, Gyro Aiming & Edge paddles/Fn** | Supported (kernel driver path) | Supported (paid) |
 | **Multi-Controller & Xbox Mode** | **DualSense** (verified) + **Edge, DS4, Switch Pro, Generic HID** (experimental) via local XInput proxy DLL | System-wide virtual controller | System-wide virtual controller |
 
-## Features (v1.1.0)
+## Features (v1.1.1)
 - **Overview & Adaptive 3-Tier Schematics**: battery status, live test for buttons, sticks, touchpad, gyro/accel, targeted per-controller rumble test, live polling rate (`Hz` / `ms`), stick drift & circularity diagnostics, and adaptive vector schematics (DualSense/Edge, DualShock 4, Universal Gamepad) in 3 themes (`Blueprint`, `Dark`, `White`).
 - **3-Tier Adaptive Triggers & Driverless USB Audio Haptics**: static/dynamic presets (including `Rigid Wall`), **Tier 1 Smart Reload**, **Tier 2 Local UDP Telemetry API (`127.0.0.1:6969`, `docs/UDP_API.md`)**, **Tier 3 Native Passthrough**, and **Driverless USB Audio Haptics** via WASAPI Loopback (2nd-order Butterworth low-pass filter -> Channels 3 & 4 with built-in Audio Feedback Loop Guard).
 - **Pro Stick Tuning, Gyro Aiming & DualSense Edge Remapping**: live interactive SVG response curves (`Linear`, `Precision`, `Aggressive`, 3-point `Custom`), Radial/Axial deadzones & anti-deadzone, `Gyro → Right Stick` & `Gyro → Mouse`, plus DualSense Edge back paddles (`LB`/`RB`) and `Fn1`/`Fn2` remapping.

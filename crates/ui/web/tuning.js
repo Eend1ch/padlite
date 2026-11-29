@@ -537,7 +537,8 @@
       try {
         const result = await bridge.setStartMenuShortcut(desired);
         box.checked = Boolean(result);
-        showStatus(result ? t("settings.start_menu_added") : t("settings.start_menu_removed"));
+        $("error").hidden = true;
+        setText($("status"), result ? t("settings.start_menu_added") : t("settings.start_menu_removed"));
       } catch (err) {
         box.checked = !desired;
         showError(String(err.message || err));
