@@ -3,7 +3,7 @@
 Usage: python scripts/record_demo.py [seconds] [fps]
 Finds the visible window whose title contains "PadLite" and captures only it.
 """
-import ctypes, sys, time
+import ctypes, sys, time, winsound
 from ctypes import wintypes
 from pathlib import Path
 
@@ -46,6 +46,11 @@ rect = wintypes.RECT()
 ctypes.windll.dwmapi.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(rect), ctypes.sizeof(rect))
 box = (rect.left, rect.top, rect.right, rect.bottom)
 print("capturing", box, f"{SECONDS}s @ {FPS}fps")
+# countdown: three low beeps, then a high beep when recording starts
+for _ in range(3):
+    winsound.Beep(600, 150)
+    time.sleep(0.85)
+winsound.Beep(1200, 300)
 
 frames, start = [], time.perf_counter()
 for i in range(int(SECONDS * FPS)):
@@ -53,6 +58,8 @@ for i in range(int(SECONDS * FPS)):
     delay = start + (i + 1) / FPS - time.perf_counter()
     if delay > 0:
         time.sleep(delay)
+
+winsound.Beep(900, 120); winsound.Beep(900, 120)  # stop
 
 w, h = frames[0].size
 mp4 = cv2.VideoWriter(str(OUT / "demo.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), FPS, (w, h))
