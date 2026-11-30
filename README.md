@@ -9,7 +9,7 @@
   <a href="https://github.com/Eend1ch/padlite/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Eend1ch/padlite?style=social"></a>
 </p>
 
-**DualSense on Windows in ~9 MB of RAM — adaptive triggers, audio haptics, gyro and stick curves, with zero kernel drivers and no admin rights.**
+**DualSense on Windows with a ~9 MB background service — adaptive triggers, audio haptics, gyro and stick curves, with zero kernel drivers and no admin rights.**
 
 **English** | [Українська](README.uk.md) | [Русский](README.ru.md)
 
@@ -29,15 +29,18 @@ See `docs/HARDWARE_CHECKLIST.md` for what has been verified on real hardware vs.
 3. Windows 10/11 (x64) with WebView2 Runtime (preinstalled on modern Windows). No drivers, no admin rights.
 
 ## Why PadLite? (vs DS4Windows & DSX)
-| | **PadLite v1.1.1** | **DS4Windows** | **DSX (Steam)** |
+Competitor facts are taken from their public pages on 2026-11-26 (sources: [`docs/competitors.md`](docs/competitors.md)). PadLite numbers are our own measurements. If something here is wrong, please open an issue.
+
+| | **PadLite 1.1.1** | **[DS4Windows](https://github.com/schmaldeo/DS4Windows)** | **[DSX](https://store.steampowered.com/app/1812620/DSX/)** |
 |---|---|---|---|
-| **Price & License** | **Free, Open-Source (MIT)** | Free, Open-Source (GPL-3.0) | Paid, Closed-Source (+ paid DLCs) |
-| **Kernel Drivers & Audio Cables** | **0 kernel drivers · 0 virtual audio cables** (no UAC / no BSOD risk) | Requires **ViGEmBus + HidHide** | Requires **ViGEmBus / VirtualPad + VB-Cable** |
-| **Footprint (Idle RAM / Size)** | **~9 MB RAM** (WebView2 fully destroyed in tray), **~3.7 MB** ZIP | ~80–150 MB (.NET runtime) | ~150–300 MB + ~600 MB disk + Steam |
-| **USB Audio Haptics** | **Built-in driverless WASAPI Loopback** (Ch 3 & 4 + Feedback Loop Guard) | Not built-in | Requires virtual audio cable / DLC |
-| **Adaptive Triggers (L2/R2)** | **3-Tier Engine** (Smart Reload + Local UDP API + Native Passthrough) | Basic static presets | Presets + UDP API (paid DLC) |
-| **Stick Curves, Gyro & Edge** | **Real-time curves, deadzones, Gyro Aiming & Edge paddles/Fn** | Supported (kernel driver path) | Supported (paid) |
-| **Multi-Controller & Xbox Mode** | **DualSense** (verified) + **Edge, DS4, Switch Pro, Generic HID** (experimental) via local XInput proxy DLL | System-wide virtual controller | System-wide virtual controller |
+| **Price & license** | Free, MIT | Free, GPL-3.0 (repository archived 2026-03-05) | Paid, closed source, paid DSX+ DLC |
+| **Drivers / admin rights** | **None** — plain HID, no admin rights | ViGEmBus driver, .NET 8 | Virtual controller drivers |
+| **Memory** | Background service: **9 MB** idle (BT), **13 MB** with DualSense on USB. Settings window: **+~85 MB** (WebView2) while open, freed on close | No published figure | No published figure; users reported [2–4% CPU with no controller](https://steamcommunity.com/app/1812620/discussions/0/603018861670881245/) and a [memory leak](https://steamcommunity.com/app/1812620/discussions/0/4625853071149339102/) (acknowledged by the developer) |
+| **Download / disk** | 3.7 MB portable ZIP | — | ~600 MB (developer's figure) |
+| **Audio haptics** | USB, via WASAPI loopback — no virtual audio cable | Not listed in its README | Bluetooth audio & haptics in DSX+ (beta) |
+| **Adaptive triggers** | Presets + local UDP API | Not listed in its README | Yes |
+| **Xbox controller emulation** | Per-game XInput proxy DLL (no system-wide virtual pad); verified in RDR2 | System-wide virtual controller | System-wide virtual controller |
+| **Tested hardware** | DualSense USB & BT. Edge, DS4, Switch Pro: experimental, not tested on hardware | — | — |
 
 ## Features (v1.1.1)
 - **Overview & Adaptive 3-Tier Schematics**: battery status, live test for buttons, sticks, touchpad, gyro/accel, targeted per-controller rumble test, live polling rate (`Hz` / `ms`), stick drift & circularity diagnostics, and adaptive vector schematics (DualSense/Edge, DualShock 4, Universal Gamepad) in 3 themes (`Blueprint`, `Dark`, `White`).
