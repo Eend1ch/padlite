@@ -16,7 +16,7 @@
 Free, open-source (**MIT**) DualSense manager for Windows — **no kernel drivers** and **no administrator privileges** required.  
 See `docs/HARDWARE_CHECKLIST.md` for what has been verified on real hardware vs. what still needs hardware testing.
 
-![PadLite live demo](docs/media/demo.gif)
+![PadLite tour](docs/media/tour.gif)
 
 > **Note:** Release builds are not code-signed, so Windows SmartScreen may show a warning on first launch.
 
@@ -48,6 +48,8 @@ See `docs/HARDWARE_CHECKLIST.md` for what has been verified on real hardware vs.
 - **PC Control, Start Menu Integration & Diagnostics**: touchpad/gyro/stick cursor & keys (`PS + Options` pause), one-click Start Menu & Windows Search shortcut (no admin rights), one-click factory reset of settings/presets, conflict doctor, and **6 offline languages** (`EN`, `DE`, `RU`, `UK`, `ZH`, `ES`).
 
 ### Screenshots
+![Live input from a real DualSense](docs/media/demo.gif)
+
 | Pro Stick Curves & Gyro Aiming | Input Test (`Hz` / `ms`, Sticks, Rumble) | Adaptive Triggers & Audio Haptics |
 |---|---|---|
 | ![Tuning](docs/screenshots/tuning.png) | ![Input Test](docs/screenshots/input-test.png) | ![Triggers](docs/screenshots/triggers.png) |

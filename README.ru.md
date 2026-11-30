@@ -16,7 +16,7 @@
 Бесплатная открытая утилита (**MIT**) для DualSense на Windows — **без драйверов ядра** и **без прав администратора**.  
 Что проверено на реальном геймпаде, а что требует проверки на железе, см. в `docs/HARDWARE_CHECKLIST.md`.
 
-![PadLite live demo](docs/media/demo.gif)
+![PadLite tour](docs/media/tour.gif)
 
 > **Примечание:** сборка не подписана, поэтому Windows SmartScreen может предупредить при первом запуске.
 
@@ -48,6 +48,8 @@
 - **Управление ПК, меню «Пуск» и диагностика**: управление курсором и клавишами (`PS + Options`), добавление в меню «Пуск» и поиск Windows в один клик (без прав админа), полный сброс всех настроек и пресетов, поиск конфликтов и **6 офлайн-языков** (`EN`, `DE`, `RU`, `UK`, `ZH`, `ES`).
 
 ### Скриншоты
+![Live input from a real DualSense](docs/media/demo.gif)
+
 | Тюнинг стиков и гироскопа | Тест ввода (`Hz` / `ms`, стики, вибрация) | Триггеры и USB Audio Haptics |
 |---|---|---|
 | ![Tuning](docs/screenshots/tuning.png) | ![Input Test](docs/screenshots/input-test.png) | ![Triggers](docs/screenshots/triggers.png) |
