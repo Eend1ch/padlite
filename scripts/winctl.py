@@ -35,9 +35,27 @@ def bounds(hwnd):
 
 
 def focus(hwnd):
+    """Bring the window to front. Pressing Alt lifts Windows' foreground lock."""
     user32.ShowWindow(hwnd, 9)
+    user32.keybd_event(0x12, 0, 0, 0)
+    user32.keybd_event(0x12, 0, 2, 0)
     user32.SetForegroundWindow(hwnd)
-    time.sleep(0.3)
+    user32.BringWindowToTop(hwnd)
+    time.sleep(0.4)
+    return user32.GetForegroundWindow() == hwnd
+
+
+def tone(freq=880, ms=200, volume=0.4):
+    """Play a sine tone through the default audio device (not the PC speaker)."""
+    import io, math, struct, wave, winsound
+    rate = 44100
+    n = int(rate * ms / 1000)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+        w.writeframes(b"".join(struct.pack("<h", int(32767 * volume * math.sin(2 * math.pi * freq * i / rate)
+                                                     * min(1, i / 400, (n - i) / 400))) for i in range(n)))
+    winsound.PlaySound(buf.getvalue(), winsound.SND_MEMORY)
 
 
 def grab(box):
