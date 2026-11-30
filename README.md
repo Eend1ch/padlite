@@ -9,11 +9,11 @@
   <a href="https://github.com/Eend1ch/padlite/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Eend1ch/padlite?style=social"></a>
 </p>
 
-**DualSense on Windows with a ~9 MB background service — adaptive triggers, audio haptics, gyro and stick curves, with zero kernel drivers and no admin rights.**
+**Adaptive triggers, audio haptics, gyro and stick curves for DualSense on Windows. The background service needs about 9 MB of RAM, no kernel drivers and no admin rights.**
 
 **English** | [Українська](README.uk.md) | [Русский](README.ru.md)
 
-Free, open-source (**MIT**) DualSense manager for Windows — **no kernel drivers** and **no administrator privileges** required.  
+Free, open-source (**MIT**) DualSense manager for Windows, **no kernel drivers** and **no administrator privileges** required.  
 See `docs/HARDWARE_CHECKLIST.md` for what has been verified on real hardware vs. what still needs hardware testing.
 
 ![PadLite tour](docs/media/tour.gif)
@@ -34,20 +34,20 @@ Competitor facts are taken from their public pages on 2026-11-26 (sources: [`doc
 | | **PadLite 1.1.1** | **[DS4Windows](https://github.com/schmaldeo/DS4Windows)** | **[DSX](https://store.steampowered.com/app/1812620/DSX/)** |
 |---|---|---|---|
 | **Price & license** | Free, MIT | Free, GPL-3.0 (repository archived 2026-03-05) | Paid, closed source, paid DSX+ DLC |
-| **Drivers / admin rights** | **None** — plain HID, no admin rights | ViGEmBus driver, .NET 8 | Virtual controller drivers |
-| **Memory** | Background service: **9 MB** idle (BT), **13 MB** with DualSense on USB. Settings window: **+~85 MB** (WebView2) while open, freed on close | No published figure | No published figure; users reported [2–4% CPU with no controller](https://steamcommunity.com/app/1812620/discussions/0/603018861670881245/) and a [memory leak](https://steamcommunity.com/app/1812620/discussions/0/4625853071149339102/) (acknowledged by the developer) |
-| **Download / disk** | 3.7 MB portable ZIP | — | ~600 MB (developer's figure) |
-| **Audio haptics** | USB, via WASAPI loopback — no virtual audio cable | Not listed in its README | Bluetooth audio & haptics in DSX+ (beta) |
+| **Drivers / admin rights** | **None**, plain HID, no admin rights | ViGEmBus driver, .NET 8 | Virtual controller drivers |
+| **Memory** | Background service: **9 MB** idle (BT), **13 MB** with DualSense on USB. Settings window: **+~85 MB** (WebView2) while open, freed on close | No published figure | No published figure; users reported [2-4% CPU with no controller](https://steamcommunity.com/app/1812620/discussions/0/603018861670881245/) and a [memory leak](https://steamcommunity.com/app/1812620/discussions/0/4625853071149339102/) (acknowledged by the developer) |
+| **Download / disk** | 3.7 MB portable ZIP | - | ~600 MB (developer's figure) |
+| **Audio haptics** | USB, via WASAPI loopback, no virtual audio cable | Not listed in its README | Bluetooth audio & haptics in DSX+ (beta) |
 | **Adaptive triggers** | Presets + local UDP API | Not listed in its README | Yes |
 | **Xbox controller emulation** | Per-game XInput proxy DLL (no system-wide virtual pad); verified in RDR2 | System-wide virtual controller | System-wide virtual controller |
-| **Tested hardware** | DualSense USB & BT. Edge, DS4, Switch Pro: experimental, not tested on hardware | — | — |
+| **Tested hardware** | DualSense USB & BT. Edge, DS4, Switch Pro: experimental, not tested on hardware | - | - |
 
 ## Features (v1.1.1)
 - **Overview & Adaptive 3-Tier Schematics**: battery status, live test for buttons, sticks, touchpad, gyro/accel, targeted per-controller rumble test, live polling rate (`Hz` / `ms`), stick drift & circularity diagnostics, and adaptive vector schematics (DualSense/Edge, DualShock 4, Universal Gamepad) in 3 themes (`Blueprint`, `Dark`, `White`).
 - **3-Tier Adaptive Triggers & Driverless USB Audio Haptics**: static/dynamic presets (including `Rigid Wall`), **Tier 1 Smart Reload**, **Tier 2 Local UDP Telemetry API (`127.0.0.1:6969`, `docs/UDP_API.md`)**, **Tier 3 Native Passthrough**, and **Driverless USB Audio Haptics** via WASAPI Loopback (2nd-order Butterworth low-pass filter -> Channels 3 & 4 with built-in Audio Feedback Loop Guard).
 - **Pro Stick Tuning, Gyro Aiming & DualSense Edge Remapping**: live interactive SVG response curves (`Linear`, `Precision`, `Aggressive`, 3-point `Custom`), Radial/Axial deadzones & anti-deadzone, `Gyro → Right Stick` & `Gyro → Mouse`, plus DualSense Edge back paddles (`LB`/`RB`) and `Fn1`/`Fn2` remapping.
 - **Open JSON Profiles & Tray Lifecycle**: 4 starter presets (`Default Native Passthrough`, `Competitive FPS`, `Sim Racing`, `Action / RPG`), `Select from running apps` auto-switching (including UWP / Game Pass), 1-click tray `Profiles` submenu, single-profile JSON import/export, and true WebView2 destruction in tray (**~9 MB idle RAM**).
-- **Games (Xbox Mode)**: per-game local XInput proxy DLL (`xinput1_3.dll`, `xinput1_4.dll`, `xinput9_1_0.dll`) — zero kernel drivers, verified on real hardware in **Red Dead Redemption 2 (RDR2)**.
+- **Games (Xbox Mode)**: per-game local XInput proxy DLL (`xinput1_3.dll`, `xinput1_4.dll`, `xinput9_1_0.dll`), zero kernel drivers, verified on real hardware in **Red Dead Redemption 2 (RDR2)**.
 - **PC Control, Start Menu Integration & Diagnostics**: touchpad/gyro/stick cursor & keys (`PS + Options` pause), one-click Start Menu & Windows Search shortcut (no admin rights), one-click factory reset of settings/presets, conflict doctor, and **6 offline languages** (`EN`, `DE`, `RU`, `UK`, `ZH`, `ES`).
 
 ### Screenshots
@@ -63,7 +63,7 @@ Competitor facts are taken from their public pages on 2026-11-26 (sources: [`doc
 
 ## Games (Xbox Mode)
 For games that only support Xbox controllers, PadLite copies its local XInput proxy DLL into the chosen game folder (**Games (Xbox)** tab):
-- **In-game button prompts remain Xbox** — prompts are drawn by the game itself. If a game natively supports DualSense, do not enable Xbox Mode; connect via USB and disable Steam Input if needed.
+- **In-game button prompts remain Xbox**: prompts are drawn by the game itself. If a game natively supports DualSense, do not enable Xbox Mode; connect via USB and disable Steam Input if needed.
 - **Do not use with online games or anti-cheat**: PadLite blocks enabling when a known anti-cheat is detected, but the list is not exhaustive.
 - May not work with every game; antivirus may warn about a new DLL; disable Steam Input if you see double inputs.
 - Verified on real hardware in **Red Dead Redemption 2 (RDR2)**.
