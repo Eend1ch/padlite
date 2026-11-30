@@ -16,7 +16,7 @@
 Безкоштовна відкрита утиліта (**MIT**) для DualSense на Windows — **без драйверів ядра** та **без прав адміністратора**.  
 Що перевірено на реальному геймпаді, а що потребує перевірки на залізі, див. у `docs/HARDWARE_CHECKLIST.md`.
 
-![PadLite Overview](docs/screenshots/overview.png)
+![PadLite live demo](docs/media/demo.gif)
 
 > **Примітка:** збірка не має цифрового підпису, тому Windows SmartScreen може показати попередження під час першого запуску.
 

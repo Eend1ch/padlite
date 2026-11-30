@@ -16,7 +16,7 @@
 Free, open-source (**MIT**) DualSense manager for Windows — **no kernel drivers** and **no administrator privileges** required.  
 See `docs/HARDWARE_CHECKLIST.md` for what has been verified on real hardware vs. what still needs hardware testing.
 
-![PadLite Overview](docs/screenshots/overview.png)
+![PadLite live demo](docs/media/demo.gif)
 
 > **Note:** Release builds are not code-signed, so Windows SmartScreen may show a warning on first launch.
 
