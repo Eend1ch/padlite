@@ -1,5 +1,16 @@
 # PadLite
 
+<p align="center">
+  <a href="https://github.com/Eend1ch/padlite/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Eend1ch/padlite?color=2f6feb"></a>
+  <a href="https://github.com/Eend1ch/padlite/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Eend1ch/padlite/total?color=2f6feb"></a>
+  <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-green">
+  <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4">
+  <img alt="Rust" src="https://img.shields.io/badge/built%20with-Rust-b7410e">
+  <a href="https://github.com/Eend1ch/padlite/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Eend1ch/padlite?style=social"></a>
+</p>
+
+**DualSense на Windows у ~9 МБ пам'яті — адаптивні тригери, аудіо-хаптика, гіроскоп і криві стиків, без драйверів ядра та без прав адміністратора.**
+
 [English](README.md) | **Українська** | [Русский](README.ru.md)
 
 Безкоштовна відкрита утиліта (**MIT**) для DualSense на Windows — **без драйверів ядра** та **без прав адміністратора**.  
