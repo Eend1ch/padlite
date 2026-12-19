@@ -17,6 +17,7 @@ use padlite_core::{
 };
 use padlite_device::Events;
 use vigem_client::{Client, Error, TargetId, XButtons, XTarget};
+use windows_sys::Win32::Foundation::ERROR_NO_MORE_ITEMS;
 
 use crate::engine::Command;
 
@@ -31,7 +32,7 @@ const READY_PAUSE: Duration = Duration::from_millis(100);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Submit {
     Done,
-    /// Windows ещё готовит устройство: повторить со следующим отчётом.
+    /// Сейчас не принято: повторить со следующим отчётом.
     NotReady,
     Lost,
 }
@@ -41,7 +42,35 @@ pub trait Target: Send {
     fn submit(&mut self, gamepad: &XGamepad) -> Submit;
 }
 
-impl Target for XTarget {
+/// Ошибки драйвера, которые повторяются дольше, значат, что двойника больше нет.
+const LOST_AFTER: Duration = Duration::from_secs(5);
+
+/// Двойник в драйвере.
+struct Plugged {
+    target: XTarget,
+    /// С какого момента драйвер только отказывает.
+    failing: Option<Instant>,
+}
+
+/// Что значит ответ драйвера. `failing`: с какого момента подряд идут ошибки.
+fn judge(result: Result<(), Error>, failing: &mut Option<Instant>, now: Instant) -> Submit {
+    match result {
+        Ok(()) => {
+            *failing = None;
+            Submit::Done
+        }
+        // Игра ещё не забрала прошлый отчёт. Это обычное дело: геймпад шлёт их чаще,
+        // чем Windows опрашивает двойника.
+        Err(Error::WinError(ERROR_NO_MORE_ITEMS)) => {
+            *failing = None;
+            Submit::NotReady
+        }
+        Err(_) if now.duration_since(*failing.get_or_insert(now)) < LOST_AFTER => Submit::NotReady,
+        Err(_) => Submit::Lost,
+    }
+}
+
+impl Target for Plugged {
     fn submit(&mut self, gamepad: &XGamepad) -> Submit {
         let report = vigem_client::XGamepad {
             buttons: XButtons::from(gamepad.buttons),
@@ -52,11 +81,11 @@ impl Target for XTarget {
             thumb_rx: gamepad.rx,
             thumb_ry: gamepad.ry,
         };
-        match self.update(&report) {
-            Ok(()) => Submit::Done,
-            Err(Error::TargetNotReady) => Submit::NotReady,
-            Err(_) => Submit::Lost,
-        }
+        judge(
+            self.target.update(&report),
+            &mut self.failing,
+            Instant::now(),
+        )
     }
 }
 
@@ -282,6 +311,10 @@ pub fn start(
         .spawn(move || {
             match plug_in(|| shared.awaits(pad, token)) {
                 Ok((target, notifications)) => {
+                    let target = Plugged {
+                        target,
+                        failing: None,
+                    };
                     if shared.install(pad, token, Box::new(target)) {
                         let (commands, events) = (commands.clone(), events.clone());
                         // поток закончится сам, когда двойника отключат
@@ -460,6 +493,27 @@ mod tests {
         assert!(!bridge.report(2, &usb([0x08, 0, 0])));
         assert_eq!(bridge.ready(), [PadId(1)]);
         assert_eq!(bridge.status(), Some("error"));
+    }
+
+    #[test]
+    fn busy_driver_is_not_a_lost_controller() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let busy = || Err(Error::WinError(ERROR_NO_MORE_ITEMS));
+        let mut failing = None;
+        // отчёты идут чаще, чем игра их забирает, хоть целый час
+        for ms in [0, 10, 3_600_000] {
+            assert_eq!(judge(busy(), &mut failing, at(ms)), Submit::NotReady);
+        }
+        assert_eq!(judge(Ok(()), &mut failing, at(0)), Submit::Done);
+        // драйвер удалили во время игры
+        let gone = || Err(Error::TargetNotReady);
+        assert_eq!(judge(gone(), &mut failing, at(0)), Submit::NotReady);
+        assert_eq!(judge(gone(), &mut failing, at(4_900)), Submit::NotReady);
+        assert_eq!(judge(gone(), &mut failing, at(5_100)), Submit::Lost);
+        // один успех начинает отсчёт заново
+        assert_eq!(judge(Ok(()), &mut failing, at(5_200)), Submit::Done);
+        assert_eq!(judge(gone(), &mut failing, at(9_000)), Submit::NotReady);
     }
 
     #[test]
