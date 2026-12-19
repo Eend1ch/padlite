@@ -81,7 +81,7 @@ Everything else works without them. The **Drivers** page shows which features wo
 - Games see the controller again once you turn the feature off or close PadLite. If it stays hidden after a crash, start PadLite.
 - During setup HidHide adds its own update check to startup. That is done by its installer, not by PadLite.
 - Uninstall the drivers from the Windows app list.
-- **These features have not been tested on a real controller yet**, see `docs/HARDWARE_CHECKLIST.md`.
+- Tested with an emulated controller. **Not yet tested on a real DualSense**, see `docs/HARDWARE_CHECKLIST.md`.
 
 ## Building from Source
 Requires Rust (`stable`, MSVC) with `x86_64-pc-windows-msvc` and `i686-pc-windows-msvc` targets (the 32-bit target is needed for 32-bit games: `rustup target add i686-pc-windows-msvc`) and WebView2 Runtime for the UI window.
