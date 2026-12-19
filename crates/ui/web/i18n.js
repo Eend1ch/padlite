@@ -1,4 +1,4 @@
-// Локализация PadLite 1.1.0 (6 языков: en, de, ru, uk, zh, es).
+// Локализация PadLite (6 языков: en, de, ru, uk, zh, es).
 // Технические термины (DualSense, USB, Bluetooth, XInput, Steam Input, L1/L2/R1/R2, MIT)
 // намеренно сохраняются в оригинальном международном написании.
 "use strict";
