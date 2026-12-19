@@ -92,7 +92,7 @@ window.PadLiteBridge = window.PadLiteBridge || (function () {
     setStartMenuShortcut: (enabled) => invoke("set_start_menu_shortcut", { enabled }),
     setCloseToTray: (enabled) => invoke("set_close_to_tray", { enabled }),
     keyNames: () => invoke("key_names"),
-    // handler получает {id, phase: "download"|"verify"|"install", percent}
+    // handler получает {id, phase: "download"|"verify"|"install"|"waiting", percent}
     listenDriver: (handler) => tauri.event.listen("driver", (event) => handler(event.payload)),
     // результат: [{id, name, version, publisher, license, size, installed, reboot, ...}]
     driversStatus: () => invoke("drivers_status"),

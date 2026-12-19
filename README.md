@@ -79,6 +79,7 @@ Everything else works without them. The **Drivers** page shows which features wo
 - The installer comes from the driver author's GitHub releases. Its size and SHA-256 are built into PadLite, so a modified file will not run. Only the installer gets admin rights, through the Windows prompt.
 - ViGEmBus has had no updates since November 2023. Anti-cheat in online games may block virtual controllers.
 - Games see the controller again once you turn the feature off or close PadLite. If it stays hidden after a crash, start PadLite.
+- During setup HidHide adds its own update check to startup. That is done by its installer, not by PadLite.
 - Uninstall the drivers from the Windows app list.
 - **These features have not been tested on a real controller yet**, see `docs/HARDWARE_CHECKLIST.md`.
 

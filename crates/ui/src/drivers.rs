@@ -13,13 +13,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, TryLockError};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use padlite_core::{driver, install_outcome, Driver, InstallOutcome, DRIVERS};
 use serde::Serialize;
 use tauri::{Emitter, State, Window};
 use windows_sys::Win32::Foundation::{
-    CloseHandle, GetLastError, ERROR_CANCELLED, ERROR_SUCCESS, WAIT_OBJECT_0,
+    CloseHandle, GetLastError, ERROR_CANCELLED, ERROR_SUCCESS, HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Networking::WinHttp::{
     WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest, WinHttpQueryHeaders,
@@ -35,11 +35,12 @@ use windows_sys::Win32::System::Com::{
     CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
 };
 use windows_sys::Win32::System::Registry::{
-    RegCloseKey, RegOpenKeyExW, HKEY, HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE,
+    RegCloseKey, RegCreateKeyExW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE,
+    KEY_QUERY_VALUE, REG_OPTION_NON_VOLATILE,
 };
 use windows_sys::Win32::System::SystemInformation::{GetTickCount64, IMAGE_FILE_MACHINE_ARM64};
 use windows_sys::Win32::System::Threading::{
-    GetCurrentProcess, GetExitCodeProcess, IsWow64Process2, WaitForSingleObject, INFINITE,
+    GetCurrentProcess, GetExitCodeProcess, IsWow64Process2, WaitForSingleObject,
 };
 use windows_sys::Win32::UI::Shell::{
     ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
@@ -55,6 +56,11 @@ const SHARE_READ: u32 = 0x1;
 /// Событие хода установки.
 const EVENT: &str = "driver";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+/// Обычный раздел автозапуска Windows.
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+/// Сколько установщик может работать после появления драйвера, прежде чем подсказать
+/// пользователю, что тот ждёт ответа в своём окне.
+const SETTLE: Duration = Duration::from_secs(20);
 /// Часы могли подвести: время загрузки Windows сравнивается с запасом.
 const SAME_BOOT_SECONDS: u64 = 180;
 
@@ -81,7 +87,7 @@ pub struct DriverView {
 #[derive(Clone, Serialize)]
 struct Progress {
     id: &'static str,
-    /// "download" | "verify" | "install".
+    /// "download" | "verify" | "install" | "waiting".
     phase: &'static str,
     percent: Option<u8>,
 }
@@ -176,7 +182,8 @@ pub fn driver_install(
     // что потом запускается
     let locked = open_checked(driver, &path)?;
     tell("install", None);
-    let code = run_elevated(&path, owner)?;
+    prepare_run_key();
+    let code = run_elevated(&path, owner, driver, &|| tell("waiting", None))?;
     drop(locked);
     let reboot = match install_outcome(code) {
         InstallOutcome::Done => driver.needs_reboot,
@@ -247,6 +254,32 @@ pub fn service_exists(name: &str) -> bool {
         RegCloseKey(handle);
     }
     true
+}
+
+/// Модуль обновления HidHide записывает себя в автозапуск пользователя. Если у нового
+/// пользователя этого раздела реестра ещё нет, он показывает ошибку, и тихая установка
+/// ждёт, пока окно закроют. Пустой раздел ничего не запускает.
+fn prepare_run_key() {
+    let name = wide(RUN_KEY);
+    let mut key: HKEY = null_mut();
+    // SAFETY: строка завершена нулём; открытый ключ закрывается.
+    unsafe {
+        let status = RegCreateKeyExW(
+            HKEY_CURRENT_USER,
+            name.as_ptr(),
+            0,
+            null(),
+            REG_OPTION_NON_VOLATILE,
+            KEY_QUERY_VALUE,
+            null(),
+            &mut key,
+            null_mut(),
+        );
+        // без раздела установка пройдёт, только попросит закрыть окно
+        if status == ERROR_SUCCESS {
+            RegCloseKey(key);
+        }
+    }
 }
 
 /// Windows на ARM: PadLite там работает через эмуляцию, а драйвер нет.
@@ -516,11 +549,17 @@ fn sha256(from: &mut impl Read) -> io::Result<String> {
 // ---------- запуск ----------
 
 /// Запускает установщик с запросом прав администратора и ждёт его. Возвращает код
-/// завершения.
-fn run_elevated(path: &Path, owner: usize) -> Result<u32, DriverError> {
+/// завершения. `stuck` вызывается один раз, если драйвер уже стоит, а установщик всё
+/// не заканчивает.
+fn run_elevated(
+    path: &Path,
+    owner: usize,
+    driver: &Driver,
+    stuck: &(dyn Fn() + Sync),
+) -> Result<u32, DriverError> {
     let path = path.to_str().map(wide).ok_or_else(|| fail("disk"))?;
     // запросу прав нужен поток с однопоточным COM
-    std::thread::spawn(move || {
+    let run = move || {
         let (verb, arguments) = (wide("runas"), wide(SILENT));
         // SAFETY: строки и структура живут до конца вызова; дескриптор процесса
         // закрывается; COM освобождается на том же потоке.
@@ -553,7 +592,7 @@ fn run_elevated(path: &Path, owner: usize) -> Result<u32, DriverError> {
                 return Err(fail("failed"));
             }
             let mut code = 0;
-            let finished = WaitForSingleObject(info.hProcess, INFINITE) == WAIT_OBJECT_0
+            let finished = wait(info.hProcess, driver, stuck) == WAIT_OBJECT_0
                 && GetExitCodeProcess(info.hProcess, &mut code) != 0;
             let error = io::Error::last_os_error();
             CloseHandle(info.hProcess);
@@ -562,9 +601,28 @@ fn run_elevated(path: &Path, owner: usize) -> Result<u32, DriverError> {
             }
             Ok(code)
         }
-    })
-    .join()
-    .unwrap_or_else(|_| Err(fail("failed")))
+    };
+    std::thread::scope(|scope| scope.spawn(run).join()).unwrap_or_else(|_| Err(fail("failed")))
+}
+
+/// Ждёт конца процесса; возвращает ответ `WaitForSingleObject`.
+fn wait(process: HANDLE, driver: &Driver, stuck: &dyn Fn()) -> u32 {
+    let mut ready: Option<Instant> = None;
+    let mut told = false;
+    loop {
+        // SAFETY: дескриптор процесса открыт до возврата.
+        let answer = unsafe { WaitForSingleObject(process, 1000) };
+        if answer != WAIT_TIMEOUT {
+            return answer;
+        }
+        if ready.is_none() && service_exists(driver.service) {
+            ready = Some(Instant::now());
+        }
+        if !told && ready.is_some_and(|at| at.elapsed() >= SETTLE) {
+            told = true;
+            stuck();
+        }
+    }
 }
 
 #[cfg(test)]
