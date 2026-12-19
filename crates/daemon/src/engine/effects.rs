@@ -104,8 +104,9 @@ impl Engine {
             return Ok(());
         }
 
-        // Tier 3 — Native Passthrough: освобождаем ранее занятые эффекты и больше не вмешиваемся.
-        if settings.native_passthrough == Some(true) {
+        // Tier 3 — Native Passthrough или активный виртуальный проводной DualSense:
+        // освобождаем ранее занятые эффекты и отдаём управление игре напрямую.
+        if settings.native_passthrough == Some(true) || self.virtual_ds5.is_active() {
             if before.light || before.leds || before.left || before.right {
                 let cmd = OutputCommand {
                     lightbar_reset: (before.light && caps.lightbar)
@@ -228,6 +229,7 @@ impl Engine {
 
     pub(super) fn animating(&self) -> bool {
         if self.effective.native_passthrough == Some(true)
+            || self.virtual_ds5.is_active()
             || self
                 .udp_override
                 .as_ref()

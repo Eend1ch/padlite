@@ -31,13 +31,16 @@ macro_rules! log {
     }};
 }
 
+mod dsu;
 mod engine;
 mod foreground;
+mod hidhide;
 mod monitor;
 mod mouse;
 mod store;
 mod tray;
 mod udp;
+mod vds5;
 
 /// Сколько дать pipe на отправку ответа на `shutdown`, прежде чем отключить клиентов.
 const REPLY_TIME: Duration = Duration::from_millis(200);

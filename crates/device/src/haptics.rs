@@ -9,6 +9,7 @@
 //! сам DualSense выбран устройством вывода Windows по умолчанию, захват
 //! приостанавливается с понятным статусом `FeedbackLoopGuard`.
 
+use std::collections::VecDeque;
 use std::slice;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -17,8 +18,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use padlite_core::{
-    render_4ch_haptics, AudioHapticsConfig, BiquadLowPass, HapticsStatus, LinearResampler,
-    HAPTICS_SAMPLE_RATE,
+    bt_haptics_is_silent, build_bt_haptics_32, build_bt_haptics_33, build_bt_haptics_39,
+    render_4ch_haptics, AudioHapticsConfig, BiquadLowPass, BtHapticsDecimator, HapticsStatus,
+    LinearResampler, BT_HAPTICS_CHUNK_BYTES, BT_HAPTICS_DOUBLE_CHUNK_BYTES, HAPTICS_SAMPLE_RATE,
 };
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
 use windows::Win32::Media::Audio::{
@@ -34,23 +36,31 @@ use windows::Win32::System::Com::{
 };
 use windows_core::PWSTR;
 
-use crate::{DeviceError, Events};
+use crate::{Device, DeviceError, Events, Hid, RawWriter};
 
 const QUIT_TIMEOUT: Duration = Duration::from_millis(600);
 const BUFFER_DURATION_100NS: i64 = 200_000; // 20 мс
 const LOOP_CADENCE: Duration = Duration::from_millis(5);
 const RETRY_INTERVAL: Duration = Duration::from_millis(1200);
 const DEFAULT_CHECK_INTERVAL: Duration = Duration::from_millis(500);
+const BT_SILENT_TAIL_PACKETS: u8 = 5;
+const BT_MAX_QUEUE_BYTES: usize = BT_HAPTICS_DOUBLE_CHUNK_BYTES * 4;
+const BT_PERIOD_SINGLE: Duration = Duration::from_micros(10_667);
+const BT_PERIOD_DOUBLE: Duration = Duration::from_micros(21_333);
 
 /// Целевое состояние движка, передаваемое из `Engine`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default)]
 pub struct HapticsTarget {
     pub config: AudioHapticsConfig,
     /// Подключён ли поддерживаемый контроллер (DualSense / DualSense Edge).
     pub has_supported_pad: bool,
-    /// Подключён ли он сейчас по USB (по Bluetooth аудиоканалы недоступны).
+    /// Подключён ли он сейчас по USB (4-канальный WASAPI 48 кГц).
     pub usb_connected: bool,
-    /// Включён ли Native Passthrough (тогда аудио-тактика приостанавливается).
+    /// Подключённый DualSense по Bluetooth в полном режиме (HID `0x33`/`0x32` 3 кГц).
+    pub bt_device: Option<Device>,
+    /// Есть DualSense по Bluetooth, но ещё не включён «Полный режим Bluetooth».
+    pub bt_needs_full: bool,
+    /// Включён ли Native Passthrough или виртуальный USB DualSense (приостанавливаем аудио-тактику).
     pub passthrough: bool,
 }
 
@@ -109,6 +119,8 @@ fn encode_status(s: HapticsStatus) -> u8 {
         HapticsStatus::NoEndpoint => 4,
         HapticsStatus::Unsupported => 5,
         HapticsStatus::Passthrough => 6,
+        HapticsStatus::ActiveBt => 7,
+        HapticsStatus::FullBtRequired => 8,
     }
 }
 
@@ -120,6 +132,8 @@ fn decode_status(v: u8) -> HapticsStatus {
         4 => HapticsStatus::NoEndpoint,
         5 => HapticsStatus::Unsupported,
         6 => HapticsStatus::Passthrough,
+        7 => HapticsStatus::ActiveBt,
+        8 => HapticsStatus::FullBtRequired,
         _ => HapticsStatus::Off,
     }
 }
@@ -285,7 +299,62 @@ fn run(rx: Receiver<Cmd>, status: Arc<AtomicU8>, events: Events) {
             }
         }
         if !target.usb_connected {
-            set_status(&status, &events, HapticsStatus::UsbRequired);
+            if let Some(bt_dev) = target.bt_device.clone() {
+                // SAFETY: вызов в COM-потоке.
+                let default_dev =
+                    match unsafe { enumerator.GetDefaultAudioEndpoint(eRender, eConsole) } {
+                        Ok(d) => d,
+                        Err(_) => {
+                            set_status(&status, &events, HapticsStatus::NoEndpoint);
+                            if !wait_or_update(&rx, &mut target, RETRY_INTERVAL) {
+                                return;
+                            }
+                            continue;
+                        }
+                    };
+                let default_id = device_id(&default_dev).unwrap_or_default();
+                let Ok(hid) = Hid::new() else {
+                    set_status(&status, &events, HapticsStatus::NoEndpoint);
+                    if !wait_or_update(&rx, &mut target, RETRY_INTERVAL) {
+                        return;
+                    }
+                    continue;
+                };
+                let Ok(writer) = hid.raw_writer(&bt_dev) else {
+                    set_status(&status, &events, HapticsStatus::NoEndpoint);
+                    if !wait_or_update(&rx, &mut target, RETRY_INTERVAL) {
+                        return;
+                    }
+                    continue;
+                };
+                match stream_bt_loop(
+                    &enumerator,
+                    &default_dev,
+                    &default_id,
+                    &bt_dev,
+                    writer,
+                    &rx,
+                    &mut target,
+                    &status,
+                    &events,
+                    &mut scratch,
+                ) {
+                    StreamExit::Quit => return,
+                    StreamExit::Reevaluate => continue,
+                    StreamExit::Error => {
+                        set_status(&status, &events, HapticsStatus::NoEndpoint);
+                        if !wait_or_update(&rx, &mut target, RETRY_INTERVAL) {
+                            return;
+                        }
+                        continue;
+                    }
+                }
+            }
+            if target.bt_needs_full {
+                set_status(&status, &events, HapticsStatus::FullBtRequired);
+            } else {
+                set_status(&status, &events, HapticsStatus::UsbRequired);
+            }
             match rx.recv() {
                 Ok(Cmd::Update(next)) => {
                     target = next;
@@ -374,6 +443,7 @@ struct ScratchBuffers {
     capture_f32: Vec<f32>,
     stereo_48k: Vec<f32>,
     out_4ch: Vec<f32>,
+    bt_pcm: Vec<u8>,
 }
 
 impl ScratchBuffers {
@@ -382,6 +452,312 @@ impl ScratchBuffers {
             capture_f32: Vec::with_capacity(8192),
             stereo_48k: Vec::with_capacity(8192),
             out_4ch: Vec::with_capacity(16384),
+            bt_pcm: Vec::with_capacity(1024),
+        }
+    }
+}
+
+struct ActiveCapture {
+    cap_client: IAudioClient,
+}
+
+impl Drop for ActiveCapture {
+    fn drop(&mut self) {
+        // SAFETY: останавливаем поток захвата перед освобождением COM-объекта.
+        unsafe {
+            let _ = self.cap_client.Stop();
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BtReportMode {
+    /// 0x33 (206 B, 2×64 B, 21.33 мс) — вдвое меньше трафика Bluetooth.
+    Report33,
+    /// 0x32 (142 B, 1×64 B, 10.67 мс) — формат SAxense, максимальная совместимость.
+    Report32,
+    /// 0x39 (547 B, 2×64 B, 21.33 мс) — запасной формат DS5Dongle.
+    Report39,
+}
+
+impl BtReportMode {
+    fn chunk_bytes(self) -> usize {
+        match self {
+            Self::Report32 => BT_HAPTICS_CHUNK_BYTES,
+            Self::Report33 | Self::Report39 => BT_HAPTICS_DOUBLE_CHUNK_BYTES,
+        }
+    }
+
+    fn period(self) -> Duration {
+        match self {
+            Self::Report32 => BT_PERIOD_SINGLE,
+            Self::Report33 | Self::Report39 => BT_PERIOD_DOUBLE,
+        }
+    }
+
+    fn counter_step(self) -> u8 {
+        match self {
+            Self::Report32 => 1,
+            Self::Report33 | Self::Report39 => 2,
+        }
+    }
+}
+
+struct BtHapticsSender {
+    writer: RawWriter,
+    mode: BtReportMode,
+    seq: u8,
+    counter: u8,
+    silent_run: u8,
+}
+
+impl BtHapticsSender {
+    fn new(writer: RawWriter) -> Self {
+        Self {
+            writer,
+            mode: BtReportMode::Report33,
+            seq: 0,
+            counter: 0,
+            silent_run: BT_SILENT_TAIL_PACKETS,
+        }
+    }
+
+    fn write_chunk(&mut self, pcm: &[u8]) -> Result<(), DeviceError> {
+        let silent = bt_haptics_is_silent(pcm);
+        if silent {
+            if self.silent_run >= BT_SILENT_TAIL_PACKETS {
+                return Ok(());
+            }
+            self.silent_run += 1;
+        } else {
+            self.silent_run = 0;
+        }
+        self.write_raw_chunk(pcm)
+    }
+
+    fn write_silence_stop(&mut self) {
+        if self.silent_run >= BT_SILENT_TAIL_PACKETS {
+            return;
+        }
+        let zeros = [0u8; BT_HAPTICS_DOUBLE_CHUNK_BYTES];
+        for _ in 0..2 {
+            let chunk = &zeros[..self.mode.chunk_bytes()];
+            let _ = self.write_raw_chunk(chunk);
+        }
+        self.silent_run = BT_SILENT_TAIL_PACKETS;
+    }
+
+    fn write_raw_chunk(&mut self, pcm: &[u8]) -> Result<(), DeviceError> {
+        let seq = self.seq;
+        self.seq = (self.seq + 1) & 0x0F;
+        self.counter = self.counter.wrapping_add(self.mode.counter_step());
+
+        match self.mode {
+            BtReportMode::Report33 => {
+                let mut block = [0u8; BT_HAPTICS_DOUBLE_CHUNK_BYTES];
+                let n = pcm.len().min(block.len());
+                block[..n].copy_from_slice(&pcm[..n]);
+                let report = build_bt_haptics_33(seq, self.counter, &block);
+                if self.writer.write(&report).is_ok() {
+                    return Ok(());
+                }
+                // Если стек Bluetooth / прошивка не принимает 0x33, падаем на универсальный 0x32.
+                self.mode = BtReportMode::Report32;
+                let mut half = [0u8; BT_HAPTICS_CHUNK_BYTES];
+                half.copy_from_slice(&block[..BT_HAPTICS_CHUNK_BYTES]);
+                let fallback = build_bt_haptics_32(seq, self.counter, &half);
+                if self.writer.write(&fallback).is_ok() {
+                    return Ok(());
+                }
+                self.mode = BtReportMode::Report39;
+                let full = build_bt_haptics_39(seq, self.counter, &block);
+                self.writer.write(&full).map(drop)
+            }
+            BtReportMode::Report32 => {
+                let mut half = [0u8; BT_HAPTICS_CHUNK_BYTES];
+                let n = pcm.len().min(half.len());
+                half[..n].copy_from_slice(&pcm[..n]);
+                let report = build_bt_haptics_32(seq, self.counter, &half);
+                self.writer.write(&report).map(drop)
+            }
+            BtReportMode::Report39 => {
+                let mut block = [0u8; BT_HAPTICS_DOUBLE_CHUNK_BYTES];
+                let n = pcm.len().min(block.len());
+                block[..n].copy_from_slice(&pcm[..n]);
+                let report = build_bt_haptics_39(seq, self.counter, &block);
+                self.writer.write(&report).map(drop)
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn stream_bt_loop(
+    enumerator: &IMMDeviceEnumerator,
+    default_dev: &IMMDevice,
+    default_id: &str,
+    bt_dev: &Device,
+    writer: RawWriter,
+    rx: &Receiver<Cmd>,
+    target: &mut HapticsTarget,
+    status: &AtomicU8,
+    events: &Events,
+    scratch: &mut ScratchBuffers,
+) -> StreamExit {
+    // SAFETY: вся работа с WASAPI идёт в одном COM-потоке с контролем времени жизни.
+    unsafe {
+        let Ok(cap_client): windows_core::Result<IAudioClient> =
+            default_dev.Activate(CLSCTX_ALL, None)
+        else {
+            return StreamExit::Error;
+        };
+        let Ok(cap_fmt_ptr) = cap_client.GetMixFormat() else {
+            return StreamExit::Error;
+        };
+        let cap_fmt = inspect_format(&*cap_fmt_ptr);
+        let cap_init = cap_client.Initialize(
+            AUDCLNT_SHAREMODE_SHARED,
+            AUDCLNT_STREAMFLAGS_LOOPBACK,
+            BUFFER_DURATION_100NS,
+            0,
+            cap_fmt_ptr,
+            None,
+        );
+        CoTaskMemFree(Some(cap_fmt_ptr.cast()));
+        if cap_init.is_err() || cap_fmt.channels == 0 {
+            return StreamExit::Error;
+        }
+        let Ok(capture): windows_core::Result<IAudioCaptureClient> = cap_client.GetService() else {
+            return StreamExit::Error;
+        };
+        if cap_client.Start().is_err() {
+            return StreamExit::Error;
+        }
+        let _guard = ActiveCapture { cap_client };
+
+        let mut resampler = LinearResampler::new(cap_fmt.sample_rate, HAPTICS_SAMPLE_RATE);
+        let mut filter = BiquadLowPass::new(HAPTICS_SAMPLE_RATE, target.config.cutoff_hz);
+        let mut decimator = BtHapticsDecimator::new_bass();
+        let mut queue: VecDeque<u8> = VecDeque::with_capacity(BT_MAX_QUEUE_BYTES);
+        let mut sender = BtHapticsSender::new(writer);
+        let mut chunk_buf = [0u8; BT_HAPTICS_DOUBLE_CHUNK_BYTES];
+        let mut next_send = Instant::now();
+        let mut last_default_check = Instant::now();
+        let bt_key = bt_dev.key();
+
+        set_status(status, events, HapticsStatus::ActiveBt);
+
+        loop {
+            while let Ok(cmd) = rx.try_recv() {
+                match cmd {
+                    Cmd::Quit => {
+                        sender.write_silence_stop();
+                        return StreamExit::Quit;
+                    }
+                    Cmd::Update(next) => {
+                        let same_bt = next.bt_device.as_ref().is_some_and(|d| d.key() == bt_key);
+                        let keep_running = next.config.enabled
+                            && next.has_supported_pad
+                            && !next.usb_connected
+                            && same_bt
+                            && !next.passthrough;
+                        *target = next;
+                        if !keep_running {
+                            sender.write_silence_stop();
+                            return StreamExit::Reevaluate;
+                        }
+                        filter.configure(HAPTICS_SAMPLE_RATE, target.config.cutoff_hz);
+                    }
+                }
+            }
+
+            if last_default_check.elapsed() >= DEFAULT_CHECK_INTERVAL {
+                last_default_check = Instant::now();
+                let current_id = enumerator
+                    .GetDefaultAudioEndpoint(eRender, eConsole)
+                    .ok()
+                    .and_then(|d| device_id(&d).ok())
+                    .unwrap_or_default();
+                if !current_id.eq_ignore_ascii_case(default_id) {
+                    sender.write_silence_stop();
+                    return StreamExit::Reevaluate;
+                }
+            }
+
+            let gain = target.config.gain();
+            loop {
+                let Ok(packet_frames) = capture.GetNextPacketSize() else {
+                    sender.write_silence_stop();
+                    return StreamExit::Error;
+                };
+                if packet_frames == 0 {
+                    break;
+                }
+                let mut data_ptr = std::ptr::null_mut();
+                let mut num_frames = 0u32;
+                let mut flags = 0u32;
+                if capture
+                    .GetBuffer(&mut data_ptr, &mut num_frames, &mut flags, None, None)
+                    .is_err()
+                {
+                    sender.write_silence_stop();
+                    return StreamExit::Error;
+                }
+
+                let sample_count = (num_frames as usize) * cap_fmt.channels;
+                scratch.capture_f32.clear();
+                if flags & (AUDCLNT_BUFFERFLAGS_SILENT.0 as u32) != 0 || data_ptr.is_null() {
+                    scratch.capture_f32.resize(sample_count, 0.0);
+                } else if cap_fmt.is_float && cap_fmt.bits_per_sample == 32 {
+                    let src = slice::from_raw_parts(data_ptr as *const f32, sample_count);
+                    scratch.capture_f32.extend_from_slice(src);
+                } else if !cap_fmt.is_float && cap_fmt.bits_per_sample == 16 {
+                    let src = slice::from_raw_parts(data_ptr as *const i16, sample_count);
+                    for &s in src {
+                        scratch.capture_f32.push(f32::from(s) / 32768.0);
+                    }
+                } else {
+                    scratch.capture_f32.resize(sample_count, 0.0);
+                }
+                let _ = capture.ReleaseBuffer(num_frames);
+
+                resampler.process(
+                    &scratch.capture_f32,
+                    cap_fmt.channels,
+                    &mut scratch.stereo_48k,
+                );
+                scratch.bt_pcm.clear();
+                decimator.process_system_audio(
+                    &scratch.stereo_48k,
+                    &mut filter,
+                    gain,
+                    &mut scratch.bt_pcm,
+                );
+                queue.extend(&scratch.bt_pcm);
+                while queue.len() > BT_MAX_QUEUE_BYTES {
+                    queue.pop_front();
+                }
+            }
+
+            let now = Instant::now();
+            let need = sender.mode.chunk_bytes();
+            if queue.len() >= need && now >= next_send {
+                for slot in &mut chunk_buf[..need] {
+                    *slot = queue.pop_front().unwrap_or(0);
+                }
+                if sender.write_chunk(&chunk_buf[..need]).is_err() {
+                    return StreamExit::Error;
+                }
+                let period = sender.mode.period();
+                next_send = if now.saturating_duration_since(next_send) > Duration::from_millis(80)
+                {
+                    now + period
+                } else {
+                    next_send + period
+                };
+            }
+
+            thread::sleep(LOOP_CADENCE);
         }
     }
 }

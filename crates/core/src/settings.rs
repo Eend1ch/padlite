@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     player_pattern, AudioHapticsConfig, ControllerTuning, DeadzoneShape, EdgeRemap, GyroActivation,
     GyroOutputMode, GyroTuning, LightEffect, MouseMap, ResponseCurve, SmartReload, StickTuning,
-    TriggerEffect, DEFAULT_UDP_PORT,
+    TriggerEffect, DEFAULT_UDP_PORT, DSU_DEFAULT_PORT,
 };
 
 /// Часть пути после последнего `\` или `/`.
@@ -189,6 +189,13 @@ pub struct Config {
     pub minimize_to_tray: bool,
     pub udp_enabled: bool,
     pub udp_port: u16,
+    /// Локальный сервер Cemuhook / DSU (UDP) для эмуляторов без драйверов.
+    pub dsu_enabled: bool,
+    pub dsu_port: u16,
+    /// Виртуальный проводной DualSense по Bluetooth (драйвер usbip-win2).
+    pub virtual_pad: bool,
+    /// Пока он работает, прятать настоящий геймпад от игр (драйвер HidHide).
+    pub hide_pad: bool,
     pub settings: Settings,
     pub profiles: Vec<Profile>,
     pub active_profile: Option<String>,
@@ -205,6 +212,10 @@ impl Default for Config {
             minimize_to_tray: true,
             udp_enabled: false,
             udp_port: DEFAULT_UDP_PORT,
+            dsu_enabled: false,
+            dsu_port: DSU_DEFAULT_PORT,
+            virtual_pad: false,
+            hide_pad: false,
             settings: Settings::default(),
             profiles: Vec::new(),
             active_profile: None,
@@ -335,6 +346,9 @@ impl Config {
         let mut config: Config = serde_json::from_str(s).map_err(|e| e.to_string())?;
         if config.low_battery_percent > 100 {
             return Err("порог заряда: от 0 до 100".into());
+        }
+        if config.dsu_port < 1024 {
+            return Err("DSU-порт: от 1024 до 65535".into());
         }
         config.settings.validate()?;
         config.mouse.validate()?;

@@ -9,8 +9,24 @@ use std::f32::consts::{PI, SQRT_2};
 
 use serde::{Deserialize, Serialize};
 
+use crate::bt_crc;
+
+/// Префикс CRC32 для выходных Bluetooth-отчётов DualSense (`DATA | Output`).
+const BT_OUTPUT_PREFIX: u8 = 0xA2;
 /// Частота дискретизации 4-канального аудиоинтерфейса DualSense по USB.
 pub const HAPTICS_SAMPLE_RATE: u32 = 48_000;
+/// Частота дискретизации Bluetooth-хаптики DualSense (`0x32` / `0x33` / `0x39`).
+pub const BT_HAPTICS_SAMPLE_RATE: u32 = 3_000;
+/// Коэффициент децимации `48000 / 3000 = 16`.
+pub const BT_HAPTICS_DECIMATION: usize = (HAPTICS_SAMPLE_RATE / BT_HAPTICS_SAMPLE_RATE) as usize;
+/// Один блок Bluetooth-хаптики: 32 стерео-сэмпла i8 = 64 байта (~10.67 мс).
+pub const BT_HAPTICS_CHUNK_BYTES: usize = 64;
+/// Двойной блок Bluetooth-хаптики: 64 стерео-сэмпла i8 = 128 байт (~21.33 мс).
+pub const BT_HAPTICS_DOUBLE_CHUNK_BYTES: usize = BT_HAPTICS_CHUNK_BYTES * 2;
+/// Длины выходных BT-отчётов хаптики с учётом ID и CRC32.
+pub const BT_HAPTICS_REPORT_32_LEN: usize = 142;
+pub const BT_HAPTICS_REPORT_33_LEN: usize = 206;
+pub const BT_HAPTICS_REPORT_39_LEN: usize = 547;
 /// Допустимые границы частоты среза ФНЧ (Гц).
 pub const MIN_CUTOFF_HZ: u16 = 80;
 pub const MAX_CUTOFF_HZ: u16 = 250;
@@ -61,14 +77,16 @@ impl AudioHapticsConfig {
     }
 }
 
-/// Текущее состояние движка USB Audio Haptics (для статус-бейджа в UI).
+/// Текущее состояние движка Audio Haptics (USB 4-ch и Bluetooth 0x32/0x33).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HapticsStatus {
     #[default]
     Off,
     Active,
+    ActiveBt,
     UsbRequired,
+    FullBtRequired,
     FeedbackLoopGuard,
     NoEndpoint,
     Unsupported,
@@ -80,7 +98,9 @@ impl HapticsStatus {
         match self {
             Self::Off => "off",
             Self::Active => "active",
+            Self::ActiveBt => "active_bt",
             Self::UsbRequired => "usb_required",
+            Self::FullBtRequired => "full_bt_required",
             Self::FeedbackLoopGuard => "feedback_loop_guard",
             Self::NoEndpoint => "no_endpoint",
             Self::Unsupported => "unsupported",
@@ -122,6 +142,31 @@ impl BiquadLowPass {
         };
         filter.configure(sample_rate, cutoff_hz);
         filter
+    }
+
+    /// ФНЧ с произвольной частотой среза (например, 1150 Гц для антиалиасинга игровой HD-хаптики 48→3 кГц).
+    pub fn new_raw(sample_rate: u32, cutoff_hz: f32) -> Self {
+        let sr = sample_rate.max(8_000);
+        let fc = cutoff_hz.clamp(20.0, (sr as f32) * 0.45);
+        let omega = 2.0 * PI * (fc / sr as f32);
+        let cos_w = omega.cos();
+        let sin_w = omega.sin();
+        let alpha = sin_w / SQRT_2;
+        let a0 = 1.0 + alpha;
+        let b0 = ((1.0 - cos_w) * 0.5) / a0;
+        Self {
+            b0,
+            b1: (1.0 - cos_w) / a0,
+            b2: b0,
+            a1: (-2.0 * cos_w) / a0,
+            a2: (1.0 - alpha) / a0,
+            z1_l: 0.0,
+            z2_l: 0.0,
+            z1_r: 0.0,
+            z2_r: 0.0,
+            cutoff_hz: fc.round() as u16,
+            sample_rate: sr,
+        }
     }
 
     /// Пересчитывает коэффициенты, если изменилась частота дискретизации или срез.
@@ -297,6 +342,175 @@ pub fn render_4ch_haptics(
     frames
 }
 
+/// Потоковый дециматор 48 кГц стерео `f32` → 3 кГц стерео `i8` (интерливинг `L, R`)
+/// для Bluetooth-хаптики DualSense (`0x32` / `0x33`), без аллокаций в рабочем цикле.
+#[derive(Debug, Clone)]
+pub struct BtHapticsDecimator {
+    acc_l: f32,
+    acc_r: f32,
+    count: usize,
+    /// Опциональный 4-полюсный антиалиасинг ~1150 Гц (для широкополосной игровой HD-хаптики).
+    aa1: Option<BiquadLowPass>,
+    aa2: Option<BiquadLowPass>,
+}
+
+impl BtHapticsDecimator {
+    /// Для системного звука, который уже отфильтрован басовым ФНЧ (`80..250 Гц`).
+    pub fn new_bass() -> Self {
+        Self {
+            acc_l: 0.0,
+            acc_r: 0.0,
+            count: 0,
+            aa1: None,
+            aa2: None,
+        }
+    }
+
+    /// Для широкополосной игровой HD-хаптики 48 кГц (каналы 3 и 4 виртуального USB DualSense):
+    /// мягко режет выше ~1150 Гц (Найквист 3 кГц = 1.5 кГц), сохраняя тонкую текстуру вибрации.
+    pub fn new_hd_game() -> Self {
+        Self {
+            acc_l: 0.0,
+            acc_r: 0.0,
+            count: 0,
+            aa1: Some(BiquadLowPass::new_raw(HAPTICS_SAMPLE_RATE, 1150.0)),
+            aa2: Some(BiquadLowPass::new_raw(HAPTICS_SAMPLE_RATE, 1150.0)),
+        }
+    }
+
+    pub fn reset(&mut self) {
+        self.acc_l = 0.0;
+        self.acc_r = 0.0;
+        self.count = 0;
+        if let Some(f) = &mut self.aa1 {
+            f.reset();
+        }
+        if let Some(f) = &mut self.aa2 {
+            f.reset();
+        }
+    }
+
+    #[inline]
+    fn push_frame(&mut self, mut l: f32, mut r: f32, out_pcm: &mut Vec<u8>) {
+        if let Some(f1) = &mut self.aa1 {
+            (l, r) = f1.process_stereo(l, r);
+        }
+        if let Some(f2) = &mut self.aa2 {
+            (l, r) = f2.process_stereo(l, r);
+        }
+        self.acc_l += l;
+        self.acc_r += r;
+        self.count += 1;
+        if self.count >= BT_HAPTICS_DECIMATION {
+            let inv = 1.0 / (BT_HAPTICS_DECIMATION as f32);
+            let sl = (self.acc_l * inv).clamp(-1.0, 1.0);
+            let sr = (self.acc_r * inv).clamp(-1.0, 1.0);
+            let bl = (sl * 127.0).round().clamp(-128.0, 127.0) as i8;
+            let br = (sr * 127.0).round().clamp(-128.0, 127.0) as i8;
+            out_pcm.push(bl as u8);
+            out_pcm.push(br as u8);
+            self.acc_l = 0.0;
+            self.acc_r = 0.0;
+            self.count = 0;
+        }
+    }
+
+    /// Фильтрует стерео 48 кГц через `filter` + `gain` + `soft_clip` и дописывает байты 3 кГц i8 в `out_pcm`.
+    pub fn process_system_audio(
+        &mut self,
+        stereo_48k: &[f32],
+        filter: &mut BiquadLowPass,
+        gain: f32,
+        out_pcm: &mut Vec<u8>,
+    ) {
+        let frames = stereo_48k.len() / 2;
+        let gain = gain.clamp(0.0, 2.0);
+        for i in 0..frames {
+            let (fl, fr) = filter.process_stereo(stereo_48k[i * 2], stereo_48k[i * 2 + 1]);
+            self.push_frame(soft_clip(fl * gain), soft_clip(fr * gain), out_pcm);
+        }
+    }
+
+    /// Извлекает каналы 3 и 4 (актуаторы) из 4-канального 48 кГц 16-битного USB-потока игры (LE `i16`)
+    /// и дописывает байты 3 кГц i8 в `out_pcm`.
+    pub fn process_usb_4ch_i16(&mut self, pcm_4ch_le: &[u8], out_pcm: &mut Vec<u8>) {
+        // 1 фрейм = 4 канала × 2 байта = 8 байт: [ch0_L, ch1_R, ch2_HapticL, ch3_HapticR].
+        for frame in pcm_4ch_le.as_chunks::<8>().0 {
+            let hl = i16::from_le_bytes([frame[4], frame[5]]) as f32 / 32768.0;
+            let hr = i16::from_le_bytes([frame[6], frame[7]]) as f32 / 32768.0;
+            self.push_frame(hl, hr, out_pcm);
+        }
+    }
+}
+
+/// `true`, если буфер хаптики фактически пустой (тишина или цифровой шум `|s| <= 1`).
+pub fn bt_haptics_is_silent(pcm: &[u8]) -> bool {
+    pcm.iter().all(|&b| (b as i8).unsigned_abs() <= 1)
+}
+
+/// Собирает Bluetooth-отчёт хаптики `0x32` (142 байта, 1 блок = 64 байта ≈ 10.67 мс, формат SAxense).
+pub fn build_bt_haptics_32(
+    seq: u8,
+    counter: u8,
+    pcm: &[u8; BT_HAPTICS_CHUNK_BYTES],
+) -> [u8; BT_HAPTICS_REPORT_32_LEN] {
+    let mut buf = [0u8; BT_HAPTICS_REPORT_32_LEN];
+    buf[0] = 0x32;
+    buf[1] = (seq & 0x0F) << 4;
+    // Подпакет 0x11 (audio control): [0x11 | 0x80, len=7, flags=0xFE, 0,0,0,0, 0xFF, counter]
+    buf[2..11].copy_from_slice(&[0x91, 7, 0xFE, 0, 0, 0, 0, 0xFF, counter]);
+    // Подпакет 0x12 (haptics): [0x12 | 0x80, len=64] + 64 байта PCM
+    buf[11] = 0x92;
+    buf[12] = BT_HAPTICS_CHUNK_BYTES as u8;
+    buf[13..77].copy_from_slice(pcm);
+    let crc = bt_crc(BT_OUTPUT_PREFIX, &buf[..BT_HAPTICS_REPORT_32_LEN - 4]);
+    buf[BT_HAPTICS_REPORT_32_LEN - 4..].copy_from_slice(&crc);
+    buf
+}
+
+/// Собирает Bluetooth-отчёт хаптики `0x33` (206 байт, 2 блока = 128 байт ≈ 21.33 мс, ~47 Гц).
+/// Экономит полосу Bluetooth вдвое по сравнению с `0x32` (`counter` увеличивается на `+2`).
+pub fn build_bt_haptics_33(
+    seq: u8,
+    counter: u8,
+    pcm: &[u8; BT_HAPTICS_DOUBLE_CHUNK_BYTES],
+) -> [u8; BT_HAPTICS_REPORT_33_LEN] {
+    let mut buf = [0u8; BT_HAPTICS_REPORT_33_LEN];
+    fill_double_haptics_report(&mut buf, 0x33, seq, counter, pcm);
+    buf
+}
+
+/// Запасной отчёт `0x39` (547 байт, 2 блока = 128 байт), если стек BT не принимает `0x33`.
+pub fn build_bt_haptics_39(
+    seq: u8,
+    counter: u8,
+    pcm: &[u8; BT_HAPTICS_DOUBLE_CHUNK_BYTES],
+) -> [u8; BT_HAPTICS_REPORT_39_LEN] {
+    let mut buf = [0u8; BT_HAPTICS_REPORT_39_LEN];
+    fill_double_haptics_report(&mut buf, 0x39, seq, counter, pcm);
+    buf
+}
+
+fn fill_double_haptics_report(
+    buf: &mut [u8],
+    report_id: u8,
+    seq: u8,
+    counter: u8,
+    pcm: &[u8; BT_HAPTICS_DOUBLE_CHUNK_BYTES],
+) {
+    let len = buf.len();
+    buf[0] = report_id;
+    buf[1] = (seq & 0x0F) << 4;
+    // Подпакет 0x11 (DS5Dongle/DS-HapticLink): [0x91, 6, 0x7E, 48, 48, 48, 48, counter]
+    buf[2..10].copy_from_slice(&[0x91, 6, 0x7E, 48, 48, 48, 48, counter]);
+    // Подпакет 0x12 с флагом 0x40 (2×64 байта): [0xD2, 64] + 128 байт PCM
+    buf[10] = 0xD2;
+    buf[11] = BT_HAPTICS_CHUNK_BYTES as u8;
+    buf[12..140].copy_from_slice(pcm);
+    let crc = bt_crc(BT_OUTPUT_PREFIX, &buf[..len - 4]);
+    buf[len - 4..].copy_from_slice(&crc);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -384,5 +598,60 @@ mod tests {
         }
         .validate()
         .is_err());
+    }
+
+    #[test]
+    fn bt_haptics_decimator_produces_exact_3khz_rate_and_extracts_usb_ch34() {
+        let mut dec = BtHapticsDecimator::new_hd_game();
+        // 512 фреймов @ 48 кГц = 32 фрейма @ 3 кГц = 64 байта PCM.
+        let mut usb_4ch = Vec::with_capacity(512 * 8);
+        for n in 0..512 {
+            let s = (2.0 * PI * 120.0 * (n as f32 / HAPTICS_SAMPLE_RATE as f32)).sin();
+            let v = (s * 24000.0) as i16;
+            // Каналы 0 и 1 — шум/музыка (должны игнорироваться)
+            usb_4ch.extend_from_slice(&30000i16.to_le_bytes());
+            usb_4ch.extend_from_slice(&(-30000i16).to_le_bytes());
+            // Каналы 2 и 3 — HD-хаптика
+            usb_4ch.extend_from_slice(&v.to_le_bytes());
+            usb_4ch.extend_from_slice(&(-v).to_le_bytes());
+        }
+        let mut pcm = Vec::new();
+        dec.process_usb_4ch_i16(&usb_4ch, &mut pcm);
+        assert_eq!(pcm.len(), BT_HAPTICS_CHUNK_BYTES);
+        assert!(!bt_haptics_is_silent(&pcm));
+        let peak = pcm
+            .iter()
+            .map(|&b| (b as i8).unsigned_abs())
+            .max()
+            .unwrap_or(0);
+        assert!(peak > 50, "expected strong 120 Hz haptic peak, got {peak}");
+    }
+
+    #[test]
+    fn bt_haptics_reports_match_layout_and_crc32() {
+        let pcm64 = [0x2Au8; BT_HAPTICS_CHUNK_BYTES];
+        let r32 = build_bt_haptics_32(3, 7, &pcm64);
+        assert_eq!(r32.len(), 142);
+        assert_eq!(r32[0], 0x32);
+        assert_eq!(r32[1], 0x30);
+        assert_eq!(&r32[2..11], &[0x91, 7, 0xFE, 0, 0, 0, 0, 0xFF, 7]);
+        assert_eq!(&r32[11..13], &[0x92, 64]);
+        assert_eq!(&r32[13..77], &pcm64);
+        assert_eq!(&r32[138..142], &bt_crc(0xA2, &r32[..138]));
+
+        let pcm128 = [0x11u8; BT_HAPTICS_DOUBLE_CHUNK_BYTES];
+        let r33 = build_bt_haptics_33(5, 10, &pcm128);
+        assert_eq!(r33.len(), 206);
+        assert_eq!(r33[0], 0x33);
+        assert_eq!(r33[1], 0x50);
+        assert_eq!(&r33[2..10], &[0x91, 6, 0x7E, 48, 48, 48, 48, 10]);
+        assert_eq!(&r33[10..12], &[0xD2, 64]);
+        assert_eq!(&r33[12..140], &pcm128);
+        assert_eq!(&r33[202..206], &bt_crc(0xA2, &r33[..202]));
+
+        let r39 = build_bt_haptics_39(1, 2, &pcm128);
+        assert_eq!(r39.len(), 547);
+        assert_eq!(r39[0], 0x39);
+        assert_eq!(&r39[543..547], &bt_crc(0xA2, &r39[..543]));
     }
 }

@@ -7,6 +7,7 @@
 mod commands;
 mod devices;
 mod effects;
+mod virtual_pad;
 
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
@@ -26,12 +27,16 @@ use padlite_device::{
     Retries, Writer,
 };
 
+use crate::dsu::DsuHub;
 use crate::foreground::Foreground;
+use crate::hidhide::Hider;
 use crate::monitor::{SharedBattery, SharedHz};
 use crate::mouse::Mouse;
 use crate::store::Store;
 use crate::tray::TrayHandle;
 use crate::udp::UdpListener;
+use crate::vds5::VirtualDs5;
+use virtual_pad::Hiding;
 
 /// Кадры анимации подсветки: не чаще 30 в секунду.
 const FRAME: Duration = Duration::from_millis(34);
@@ -66,6 +71,10 @@ pub enum Command {
     Udp(UdpPacket),
     /// Сработало правило Smart Reload (Tier 1): временно снять сопротивление R2.
     SmartReload,
+    /// Виртуальный проводной DualSense изменил состояние.
+    VirtualPad,
+    /// Эмулятор просит вибрацию по протоколу DSU / Cemuhook.
+    DsuRumble,
 }
 
 /// Живые переопределения из локального UDP Telemetry API (Tier 2).
@@ -166,6 +175,10 @@ pub(super) struct Changes {
     pub(super) minimize_to_tray: Option<bool>,
     pub(super) udp_enabled: Option<bool>,
     pub(super) udp_port: Option<u16>,
+    pub(super) dsu_enabled: Option<bool>,
+    pub(super) dsu_port: Option<u16>,
+    pub(super) virtual_pad: Option<bool>,
+    pub(super) hide_pad: Option<bool>,
 }
 
 /// Выключение по Bluetooth в ожидании отключения.
@@ -230,6 +243,8 @@ pub struct Engine {
     /// Локальный UDP-слушатель (Tier 2), активен только при `config.udp_enabled`.
     pub(super) udp: Option<UdpListener>,
     pub(super) udp_override: Option<UdpOverride>,
+    /// Локальный DSU / Cemuhook сервер для эмуляторов (без драйверов).
+    pub(super) dsu: Arc<DsuHub>,
     /// Актуальное правило Smart Reload (читается потоком HID).
     pub(super) smart_reload_cfg: Arc<Mutex<Option<SmartReload>>>,
     /// Актуальные назначения DualSense Edge для переключения профилей (читаются потоком HID).
@@ -240,6 +255,12 @@ pub struct Engine {
     pub(super) haptics: Option<AudioHaptics>,
     /// Последний опубликованный статус аудио-тактики.
     pub(super) seen_haptics_status: HapticsStatus,
+    /// Виртуальный проводной DualSense по Bluetooth (драйвер `usbip-win2`).
+    pub(super) virtual_ds5: Arc<VirtualDs5>,
+    pub(super) hider: Hider,
+    pub(super) hiding: Hiding,
+    /// Последние опубликованные состояния двойника и скрытия.
+    pub(super) seen_virtual: (&'static str, &'static str),
 }
 
 pub(super) fn ok(id: u64) -> ServerMessage {
@@ -341,6 +362,7 @@ impl Engine {
             // получатель закрыт только при выходе: всё отпустит `cleanup`
             let _ = waker.wake();
         });
+        let hider = Hider::new(store.hidden_pads_file());
         let effective = config.effective_settings();
         let smart_reload_cfg = Arc::new(Mutex::new(effective.smart_reload.clone()));
         let edge_remap_cfg = Arc::new(Mutex::new(
@@ -388,11 +410,16 @@ impl Engine {
             published: None,
             udp: None,
             udp_override: None,
+            dsu: Arc::default(),
             smart_reload_cfg,
             edge_remap_cfg,
             smart_reload_until: None,
             haptics: None,
             seen_haptics_status: HapticsStatus::Off,
+            virtual_ds5: Arc::default(),
+            hider,
+            hiding: Hiding::default(),
+            seen_virtual: ("off", "off"),
         })
     }
 
@@ -420,12 +447,16 @@ impl Engine {
 
     /// Работает до просьбы выйти. Необработанные запросы при выходе отбрасываются.
     pub fn run(&mut self, incoming: &Incoming, commands: Receiver<Command>) -> Quit {
+        // прошлый запуск мог закончиться сбоем и оставить геймпад скрытым
+        self.show_pads();
         self.set_mic(self.config.mic_button);
         self.sync_foreground();
         self.sync_udp();
+        self.sync_dsu();
         self.sync_tuning();
         self.rescan();
         self.sync_haptics();
+        self.sync_virtual(false);
         loop {
             self.tick();
             if self.changed {
@@ -457,6 +488,8 @@ impl Engine {
                             Command::Foreground(app) => self.foreground_changed(app),
                             Command::Udp(packet) => self.apply_udp(packet),
                             Command::SmartReload => self.trigger_smart_reload(),
+                            Command::VirtualPad => self.sync_virtual(false),
+                            Command::DsuRumble => self.dsu_rumble(),
                             Command::Request(request, reply) => {
                                 if request.body == RequestBody::Shutdown {
                                     // клиент мог уже уйти
@@ -600,8 +633,11 @@ impl Engine {
         self.foreground = None;
         self.udp = None;
         self.udp_override = None;
+        self.dsu.stop();
         self.smart_reload_until = None;
         self.haptics = None;
+        self.virtual_ds5.stop();
+        self.show_pads();
         self.store.save_live_tuning(None);
         if let Some(pending) = self.power_off.take() {
             let message = "daemon завершается, результат выключения неизвестен";

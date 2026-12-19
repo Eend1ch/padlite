@@ -505,6 +505,8 @@ fn state_carries_profiles() {
         problems: Vec::new(),
         mouse_paused: false,
         haptics_status: "off".into(),
+        virtual_status: "off".into(),
+        hide_status: "off".into(),
     };
     let line = state.to_line();
     assert!(!line.contains('\n'));

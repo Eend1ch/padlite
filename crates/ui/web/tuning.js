@@ -481,6 +481,34 @@
     });
   }
 
+  // ---------- Cemuhook / DSU Server (Emulators, driverless) ----------
+  if ($("dsu-form")) {
+    const dsuForm = form($("dsu-form"), () => {
+      $("dsu-enabled").checked = Boolean(state.config.dsu_enabled);
+      $("dsu-port").value = String(state.config.dsu_port || 26760);
+    });
+    $("dsu-enabled").addEventListener("change", (event) => {
+      const port = Number($("dsu-port").value) || 26760;
+      act(
+        configure({ dsu_enabled: event.target.checked, dsu_port: port }),
+        t("settings.dsu_saved"),
+        event.target,
+      );
+    });
+    $("dsu-save").addEventListener("click", () => {
+      const port = Number($("dsu-port").value);
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+        showError(t("settings.udp_port_err"));
+        return;
+      }
+      submit(
+        dsuForm,
+        configure({ dsu_enabled: $("dsu-enabled").checked, dsu_port: port }),
+        t("settings.dsu_saved"),
+      );
+    });
+  }
+
   // ---------- Milestone 6: Driverless USB Audio Haptics (WASAPI Loopback) ----------
   function refreshHapticsReadouts() {
     if ($("haptics-intensity") && $("haptics-intensity-out")) {
@@ -635,7 +663,7 @@
       $("edge-remap-card").hidden = !hasEdgePad && !hasBindings;
     }
 
-    // Статус-бейдж USB Audio Haptics
+    // Статус-бейдж Audio Haptics (USB 4-ch и Bluetooth 0x32/0x33)
     const pill = $("haptics-status-pill");
     const hint = $("haptics-hint");
     if (pill) {
@@ -643,7 +671,9 @@
       const map = {
         off: { key: "haptics.status_off", cls: "tag" },
         active: { key: "haptics.status_active", cls: "tag good" },
+        active_bt: { key: "haptics.status_active_bt", cls: "tag good" },
         usb_required: { key: "haptics.status_usb_required", cls: "tag warn" },
+        full_bt_required: { key: "haptics.status_full_bt", cls: "tag warn" },
         feedback_loop_guard: { key: "haptics.status_loop_guard", cls: "tag warn" },
         no_endpoint: { key: "haptics.status_no_endpoint", cls: "tag warn" },
         unsupported: { key: "haptics.status_unsupported", cls: "tag" },
@@ -654,6 +684,8 @@
       setText(pill, t(entry.key));
       if (hint) {
         if (hs === "feedback_loop_guard") setText(hint, t("haptics.hint_loop_guard"));
+        else if (hs === "full_bt_required") setText(hint, t("haptics.hint_full_bt"));
+        else if (hs === "active_bt") setText(hint, t("haptics.hint_active_bt"));
         else if (hs === "usb_required") setText(hint, t("haptics.hint_usb_required"));
         else setText(hint, t("haptics.hint"));
       }

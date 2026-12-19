@@ -5,6 +5,9 @@ mod background;
 mod battery;
 mod calibration;
 mod doctor;
+mod drivers;
+mod dsu;
+mod dualsense_usb;
 mod dump;
 mod haptics;
 mod input;
@@ -20,6 +23,7 @@ mod sticks;
 mod transfer;
 mod trigger;
 mod tuning;
+mod usbip;
 mod view;
 mod xinput;
 
@@ -27,11 +31,31 @@ pub use background::{autostart_command, bt_power_off_report, LowBattery, Throttl
 pub use battery::{parse_battery, Battery, BatteryFilter, ChargeStatus};
 pub use calibration::{Calibration, Motion};
 pub use doctor::{diagnose, DoctorFacts, Finding, Severity};
+pub use drivers::{
+    driver, from_multi_sz, hid_instance_id, install_outcome, install_outcome_for, plan_hide,
+    plan_release, to_multi_sz, Driver, DriverPackage, ForeignDevices, HideLists, HideRecord,
+    InstallOutcome, InstallerKind, DRIVERS,
+};
+pub use dsu::{
+    encode_dsu_motor_count, encode_dsu_pad_data, encode_dsu_port_info, encode_dsu_version,
+    parse_dsu_request, DsuRequest, DsuSlotMeta, DSU_DEFAULT_PORT, DSU_MAGIC_CLIENT,
+    DSU_MAGIC_SERVER, DSU_MAX_SLOTS, DSU_MSG_MOTOR_COUNT, DSU_MSG_PAD_DATA, DSU_MSG_PORTS_INFO,
+    DSU_MSG_RUMBLE, DSU_MSG_VERSION, DSU_VERSION,
+};
+pub use dualsense_usb::{
+    bt_feature_to_usb, bt_report_to_usb_input, default_feature_map, is_blocked_bt_feature,
+    neutral_usb_input, usb_feature_to_bt, usb_output_to_bt_31, ControlEffect, ControlOutcome,
+    Ds5ControlState, DS5_CONFIG_DESC, DS5_DEVICE_DESC, DS5_DEVICE_QUALIFIER, DS5_HID_DESC,
+    DS5_HID_REPORT_DESC, DS5_LIVE_FEATURES, VIRTUAL_DS5_BUSID, VIRTUAL_DS5_INFO,
+};
 pub use dump::{dump_header, dump_line};
 pub use haptics::{
-    render_4ch_haptics, soft_clip, AudioHapticsConfig, BiquadLowPass, HapticsStatus,
-    LinearResampler, DEFAULT_CUTOFF_HZ, DEFAULT_INTENSITY_PCT, HAPTICS_SAMPLE_RATE, MAX_CUTOFF_HZ,
-    MAX_INTENSITY_PCT, MIN_CUTOFF_HZ,
+    bt_haptics_is_silent, build_bt_haptics_32, build_bt_haptics_33, build_bt_haptics_39,
+    render_4ch_haptics, soft_clip, AudioHapticsConfig, BiquadLowPass, BtHapticsDecimator,
+    HapticsStatus, LinearResampler, BT_HAPTICS_CHUNK_BYTES, BT_HAPTICS_DECIMATION,
+    BT_HAPTICS_DOUBLE_CHUNK_BYTES, BT_HAPTICS_REPORT_32_LEN, BT_HAPTICS_REPORT_33_LEN,
+    BT_HAPTICS_REPORT_39_LEN, BT_HAPTICS_SAMPLE_RATE, DEFAULT_CUTOFF_HZ, DEFAULT_INTENSITY_PCT,
+    HAPTICS_SAMPLE_RATE, MAX_CUTOFF_HZ, MAX_INTENSITY_PCT, MIN_CUTOFF_HZ,
 };
 pub use input::{
     parse_input, parse_input_for, Buttons, Dpad, InputState, RawSensors, ReportKind, Stick, Touch,
@@ -65,6 +89,13 @@ pub use tuning::{
     ControllerTuning, DeadzoneShape, EdgeButtonAction, EdgeRemap, GyroActivation, GyroFilter,
     GyroOutputMode, GyroTuning, ResponseCurve, SmartReload, StickTuning, UdpPacket,
     DEFAULT_UDP_PORT, EDGE_TARGET_BUTTONS, SMART_RELOAD_BUTTONS, UDP_MAX_PACKET,
+};
+pub use usbip::{
+    encode_ret_submit, encode_ret_unlink, parse_op_header, parse_urb_header, parse_usbip_port,
+    UsbIpDeviceInfo, UsbIpHeader, UsbIpIsoPacket, OP_REP_DEVLIST, OP_REP_IMPORT, OP_REQ_DEVLIST,
+    OP_REQ_IMPORT, USBIP_CMD_SUBMIT, USBIP_CMD_UNLINK, USBIP_DIR_IN, USBIP_DIR_OUT,
+    USBIP_ECONNRESET, USBIP_EPIPE, USBIP_ISO_NONE, USBIP_PORT, USBIP_RET_SUBMIT, USBIP_RET_UNLINK,
+    USBIP_SPEED_HIGH, USBIP_VERSION,
 };
 pub use view::InputView;
 pub use xinput::{to_xinput, to_xinput_tuned, xinput_rumble, XGamepad};

@@ -37,6 +37,9 @@ impl Engine {
         self.retries.keep_devices(&keys);
         self.clear_problems(|failure| !keys.contains(&failure.key));
         for (device, key) in scan.devices.into_iter().zip(keys) {
+            if self.virtual_ds5.is_ignored_device(&device) {
+                continue;
+            }
             if !self.sources.values().any(|s| s.device.key() == key) {
                 self.open(device);
             }
@@ -57,6 +60,8 @@ impl Engine {
         let edge_cfg = self.edge_remap_cfg.clone();
         let smart_cmd = self.commands.clone();
         let smart_wake = self.events.clone();
+        let virtual_ds5 = self.virtual_ds5.clone();
+        let dsu = self.dsu.clone();
         let mut smart_was_down = false;
         let mut edge_was_down = [false; 4];
         let opened = self.hid.open(&device).and_then(|reader| {
@@ -66,6 +71,9 @@ impl Engine {
             });
             // Парсим отчёт ровно один раз в потоке чтения (для мыши, Smart Reload, Edge и монитора).
             reader.spawn_filtered(id, self.events.clone(), move |at, data| {
+                if bus == Bus::Bluetooth && model.is_dualsense_family() {
+                    virtual_ds5.push_bt_report(id, data);
+                }
                 let Ok(state) = parse_input_for(model, data, bus) else {
                     return false;
                 };
@@ -104,6 +112,7 @@ impl Engine {
                         }
                     }
                 }
+                dsu.report(id, at, &state);
                 feed.report_state(at, &state);
                 monitor.keep_state(at, &state)
             })?;
@@ -242,6 +251,8 @@ impl Engine {
         self.changed = true;
         self.sync_mouse();
         self.sync_haptics();
+        self.sync_virtual(false);
+        self.sync_dsu_slots();
     }
 
     /// Мышью (и Gyro-to-Mouse / Edge-клавишами из Tuning) управляет активное соединение геймпада с наименьшим номером.
@@ -317,6 +328,8 @@ impl Engine {
             Ok(Ok(calibration)) => {
                 source.calibration = Some(calibration);
                 self.sync_mouse();
+                self.sync_virtual(false);
+                self.sync_dsu_slots();
             }
             Ok(Err(_)) => log!("Калибровка неверна, датчики по запасным коэффициентам."),
             Err(error) => log!("Калибровка не прочитана: {error}."),
@@ -411,22 +424,29 @@ impl Engine {
             source.lightbar_ready = false;
             self.changed = true;
         }
-        if full {
-            return switched && source.calibration.is_none();
-        }
-        // простые отчёты на активном соединении: записанного прежде в геймпаде нет
-        if (switched || first) && self.active.get(&source.pad) == Some(&id) {
-            self.applied.remove(&source.pad);
-        }
+        let need_cal = if full {
+            switched && source.calibration.is_none()
+        } else {
+            // простые отчёты на активном соединении: записанного прежде в геймпаде нет
+            if (switched || first) && self.active.get(&source.pad) == Some(&id) {
+                self.applied.remove(&source.pad);
+            }
+            if switched {
+                // Снова 0x01: геймпад включён заново. Эффектов прежней сессии в нём
+                // нет, сбрасывать при выходе нечего.
+                source.wrote = false;
+                source.lit = false;
+                source.writer = None;
+            }
+            // этот запрос и переводит геймпад в полный режим
+            full_wanted && (switched || (first && source.calibration.is_none()))
+        };
         if switched {
-            // Снова 0x01: геймпад включён заново. Эффектов прежней сессии в нём
-            // нет, сбрасывать при выходе нечего.
-            source.wrote = false;
-            source.lit = false;
-            source.writer = None;
+            self.sync_dsu_slots();
+            self.sync_haptics();
+            self.sync_virtual(false);
         }
-        // этот запрос и переводит геймпад в полный режим
-        full_wanted && (switched || (first && source.calibration.is_none()))
+        need_cal
     }
 
     pub(super) fn writable(&self, source: &Source) -> bool {

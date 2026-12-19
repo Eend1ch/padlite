@@ -5,11 +5,13 @@ use std::sync::mpsc::Sender;
 use std::time::Instant;
 
 use padlite_core::{
-    starter_profiles, write_allowed, Bus, Config, HapticsStatus, MouseMap, PadId, PadState,
-    Profile, Request, RequestBody, ServerMessage, SettingField, Settings, PROTOCOL_VERSION,
+    starter_profiles, write_allowed, Bus, Config, DsuSlotMeta, HapticsStatus, MouseMap, PadId,
+    PadState, Profile, Request, RequestBody, ServerMessage, SettingField, Settings, DSU_MAX_SLOTS,
+    PROTOCOL_VERSION,
 };
 use padlite_device::{bluetooth_disconnect, AudioHaptics, DeviceKey, HapticsTarget};
 
+use crate::dsu::DsuSlotAssignment;
 use crate::foreground::Foreground;
 use crate::monitor::read_battery;
 use crate::store;
@@ -67,6 +69,68 @@ impl Engine {
         }
     }
 
+    /// Запускает или останавливает локальный сервер Cemuhook / DSU.
+    pub(super) fn sync_dsu(&mut self) {
+        if let Err(error) = self.dsu.configure(
+            self.config.dsu_enabled,
+            self.config.dsu_port,
+            self.commands.clone(),
+            self.events.clone(),
+        ) {
+            log!(
+                "DSU-сервер на порту {} не запустился: {error}.",
+                self.config.dsu_port
+            );
+        }
+        self.sync_dsu_slots();
+    }
+
+    /// Передаёт в DSU-сервер список до 4 активных геймпадов с калибровкой и MAC.
+    pub(super) fn sync_dsu_slots(&self) {
+        let mut pads = self.registry.pads();
+        pads.sort_by_key(|p| p.id.0);
+        let mut assignments = Vec::new();
+        for (idx, pad) in pads.into_iter().take(DSU_MAX_SLOTS).enumerate() {
+            let Some(&source_id) = self.active.get(&pad.id) else {
+                continue;
+            };
+            let Some(source) = self.sources.get(&source_id) else {
+                continue;
+            };
+            let slot = idx as u8;
+            let caps = source.device.model.capabilities();
+            let full = source.device.bus == Bus::Usb || source.full_seen;
+            assignments.push(DsuSlotAssignment {
+                slot,
+                pad: pad.id,
+                source: source_id,
+                meta: DsuSlotMeta {
+                    slot,
+                    connected: true,
+                    has_gyro: caps.gyro && full,
+                    bus: source.device.bus,
+                    mac: DsuSlotMeta::mac_bytes(pad.active.mac, slot),
+                    battery: read_battery(&source.battery),
+                },
+                calibration: source.calibration.clone().unwrap_or_default(),
+                can_rumble: caps.rumble
+                    && write_allowed(
+                        source.device.bus,
+                        self.config.full_bluetooth,
+                        source.full_seen,
+                    ),
+            });
+        }
+        self.dsu.assign_slots(assignments);
+    }
+
+    /// Передаёт геймпадам запросы вибрации от DSU-клиентов (таймаут 5 с по спецификации).
+    pub(super) fn dsu_rumble(&mut self) {
+        for (pad, [left, right]) in self.dsu.take_rumble() {
+            let _ = self.rumble(0, left, right, 5_000, Some(pad.0));
+        }
+    }
+
     /// Синхронизирует живой тюнинг стиков/гироскопа/Edge с `Mouse`, `SmartReload` и `live_tuning.json`.
     pub(super) fn sync_tuning(&mut self) {
         let passthrough = self.effective.native_passthrough == Some(true);
@@ -88,12 +152,15 @@ impl Engine {
         }
         self.sync_mouse();
         self.sync_haptics();
+        self.sync_virtual(false);
     }
 
-    /// Синхронизирует движок USB Audio Haptics (WASAPI Loopback) с настройками и активными геймпадами.
+    /// Синхронизирует движок Audio Haptics (WASAPI Loopback → USB 4-ch или BT `0x33`/`0x32`)
+    /// с настройками и активными геймпадами.
     pub(super) fn sync_haptics(&mut self) {
         let cfg = self.effective.audio_haptics.clone().unwrap_or_default();
-        let passthrough = self.effective.native_passthrough == Some(true);
+        let passthrough =
+            self.effective.native_passthrough == Some(true) || self.virtual_status() == "active";
         let pads = self.registry.pads();
         let has_supported_pad = pads
             .iter()
@@ -101,6 +168,30 @@ impl Engine {
         let usb_connected = pads
             .iter()
             .any(|p| p.active.model.capabilities().audio_haptics && p.active.bus == Bus::Usb);
+
+        let mut bt_device = None;
+        let mut bt_needs_full = false;
+        if !usb_connected {
+            for pad in &pads {
+                if !pad.active.model.capabilities().audio_haptics
+                    || pad.active.bus != Bus::Bluetooth
+                {
+                    continue;
+                }
+                let Some(&source_id) = self.active.get(&pad.id) else {
+                    continue;
+                };
+                let Some(source) = self.sources.get(&source_id) else {
+                    continue;
+                };
+                if write_allowed(Bus::Bluetooth, self.config.full_bluetooth, source.full_seen) {
+                    bt_device = Some(source.device.clone());
+                    break;
+                } else {
+                    bt_needs_full = true;
+                }
+            }
+        }
 
         if !cfg.enabled {
             if self.haptics.take().is_some() {
@@ -113,7 +204,7 @@ impl Engine {
             match AudioHaptics::start(self.events.clone()) {
                 Ok(engine) => self.haptics = Some(engine),
                 Err(error) => {
-                    log!("USB Audio Haptics не запустился: {error}.");
+                    log!("Audio Haptics не запустился: {error}.");
                     return;
                 }
             }
@@ -123,6 +214,8 @@ impl Engine {
                 config: cfg,
                 has_supported_pad,
                 usb_connected,
+                bt_device,
+                bt_needs_full,
                 passthrough,
             });
         }
@@ -228,7 +321,9 @@ impl Engine {
         self.auto_profile = None;
         self.set_mic(self.config.mic_button);
         self.sync_udp();
+        self.sync_dsu();
         self.mouse.resume();
+        self.sync_virtual(false);
         self.reconfigure(id, true)
     }
 
@@ -318,12 +413,19 @@ impl Engine {
             minimize_to_tray,
             udp_enabled,
             udp_port,
+            dsu_enabled,
+            dsu_port,
+            virtual_pad,
+            hide_pad,
         } = changes;
         if low_battery_percent.is_some_and(|p| p > 100) {
             return failure(id, "bad_value", "порог заряда: от 0 до 100");
         }
         if udp_port.is_some_and(|p| p < 1024) {
             return failure(id, "bad_value", "UDP-порт: от 1024 до 65535");
+        }
+        if dsu_port.is_some_and(|p| p < 1024) {
+            return failure(id, "bad_value", "DSU-порт: от 1024 до 65535");
         }
         if let Some(Err(reason)) = mouse.as_ref().map(MouseMap::validate) {
             return failure(id, "bad_value", reason);
@@ -354,6 +456,26 @@ impl Engine {
         if udp_changed {
             self.sync_udp();
         }
+        let dsu_changed = dsu_enabled.is_some() || dsu_port.is_some();
+        if let Some(on) = dsu_enabled {
+            self.config.dsu_enabled = on;
+        }
+        if let Some(port) = dsu_port {
+            self.config.dsu_port = port;
+        }
+        if dsu_changed {
+            self.sync_dsu();
+        }
+        if let Some(on) = virtual_pad {
+            self.config.virtual_pad = on;
+        }
+        if let Some(on) = hide_pad {
+            self.config.hide_pad = on;
+        }
+        if virtual_pad.is_some() || hide_pad.is_some() {
+            // драйвер могли только что установить: пробуем снова
+            self.sync_virtual(true);
+        }
         if let Some(map) = mouse {
             self.config.mouse = map;
             // сохранение снимает паузу, даже если настройки не изменились
@@ -383,6 +505,11 @@ impl Engine {
                 self.stop_rumble();
                 self.calibrate(source);
             }
+        }
+        if full_bluetooth.is_some() {
+            self.sync_haptics();
+            self.sync_dsu_slots();
+            self.sync_virtual(false);
         }
         match self.store.save(&self.config) {
             Ok(()) => ok(id),
@@ -419,6 +546,10 @@ impl Engine {
                 minimize_to_tray,
                 udp_enabled,
                 udp_port,
+                dsu_enabled,
+                dsu_port,
+                virtual_pad,
+                hide_pad,
             } => self.configure(
                 id,
                 Changes {
@@ -431,6 +562,10 @@ impl Engine {
                     minimize_to_tray,
                     udp_enabled,
                     udp_port,
+                    dsu_enabled,
+                    dsu_port,
+                    virtual_pad,
+                    hide_pad,
                 },
             ),
             RequestBody::PowerOff { pad } => return self.start_power_off(id, PadId(pad), reply),
@@ -565,6 +700,8 @@ impl Engine {
             problems: self.problem_lines(),
             mouse_paused: self.mouse.paused(),
             haptics_status: self.current_haptics_status().as_str().into(),
+            virtual_status: self.virtual_status().into(),
+            hide_status: self.hide_status().into(),
         }
     }
 

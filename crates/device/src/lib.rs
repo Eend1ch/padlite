@@ -30,8 +30,8 @@ use std::time::{Duration, Instant};
 
 use hidapi::{BusType, HidApi, HidDevice};
 use padlite_core::{
-    bt_power_off_report, build_output_for, identify_hid, rumble_mode, Bus, Calibration, Mac, Model,
-    OutputCommand, RumbleMode,
+    bt_power_off_report, build_output_for, hid_instance_id, identify_hid, rumble_mode, Bus,
+    Calibration, Mac, Model, OutputCommand, RumbleMode,
 };
 use windows_sys::Win32::System::IO::CancelSynchronousIo;
 
@@ -76,6 +76,12 @@ pub struct Device {
 impl Device {
     pub fn key(&self) -> DeviceKey {
         DeviceKey::new(&self.path.to_string_lossy())
+    }
+
+    /// Имя экземпляра устройства для HidHide. Может содержать MAC: в журнал и окно
+    /// не выводить.
+    pub fn instance_id(&self) -> Option<String> {
+        hid_instance_id(&self.path.to_string_lossy())
     }
 
     /// MAC из серийной строки, без обращения к устройству.
@@ -169,6 +175,13 @@ impl Hid {
         self.open_retrying(&device.path).map(Reader)
     }
 
+    /// Windows отказывает этой программе в доступе к геймпаду. Ничего не читает и не
+    /// пишет; прочие ошибки, например отключение, отказом не считаются.
+    pub fn denied(&self, device: &Device) -> bool {
+        matches!(probe_read_write(&device.path),
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied)
+    }
+
     /// Отдельный дескриптор для записи: чтение в другом потоке ему не мешает.
     /// Ничего не пишет, пока не вызван [`Writer::send`]. По Bluetooth запись
     /// переводит геймпад в полный режим: см. `padlite_core::write_allowed`.
@@ -179,6 +192,42 @@ impl Hid {
             bus: device.bus,
             seq: 0,
         })
+    }
+
+    /// Отдельный сырой дескриптор для отправки произвольных HID-отчётов (например,
+    /// Bluetooth-хаптики `0x32`/`0x33` или форвардинга `0x31` из виртуального USB).
+    pub fn raw_writer(&self, device: &Device) -> Result<RawWriter, DeviceError> {
+        Ok(RawWriter {
+            handle: self.open_retrying(&device.path)?,
+        })
+    }
+
+    /// Читает произвольный feature-отчёт с таймаутом (для живого кэша виртуального USB DualSense).
+    pub fn get_feature_raw(
+        &self,
+        device: &Device,
+        id: u8,
+        len: usize,
+    ) -> Result<Vec<u8>, DeviceError> {
+        self.feature_once(device, id, len, FEATURE_TIMEOUT)
+    }
+
+    /// Отправляет произвольный feature-отчёт с таймаутом (для SET_REPORT из виртуального USB).
+    pub fn send_feature_raw(&self, device: &Device, report: &[u8]) -> Result<(), DeviceError> {
+        let handle = self.open_read_write(&device.path)?;
+        let payload = report.to_vec();
+        let (tx, rx) = mpsc::channel();
+        let worker = thread::Builder::new().spawn(move || {
+            let _ = tx.send(handle.send_feature_report(&payload));
+        })?;
+        match rx.recv_timeout(FEATURE_TIMEOUT) {
+            Ok(result) => Ok(result?),
+            Err(_) => {
+                // SAFETY: дескриптор потока валиден, пока жив `worker`.
+                unsafe { CancelSynchronousIo(worker.as_raw_handle()) };
+                Err(DeviceError::Timeout)
+            }
+        }
     }
 
     fn open_retrying(&self, path: &CStr) -> Result<HidDevice, DeviceError> {
@@ -381,6 +430,17 @@ impl Writer {
         self.seq = (self.seq + 1) & 0x0F;
         self.handle.write(&report)?;
         Ok(())
+    }
+}
+
+/// Сырой дескриптор записи HID (собственный `OVERLAPPED` в Windows).
+pub struct RawWriter {
+    handle: HidDevice,
+}
+
+impl RawWriter {
+    pub fn write(&mut self, report: &[u8]) -> Result<usize, DeviceError> {
+        Ok(self.handle.write(report)?)
     }
 }
 

@@ -25,6 +25,7 @@
       <button type="button" data-section="games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a4 4 0 014 4l.5 4c.3 2-1 3.5-2.5 3.5S16.5 16 15 15H9c-1.5 1-2.5 3.5-4 3.5S2.2 17 2.5 15L3 11a4 4 0 014-4zM8 9.5v4M6 11.5h4M16 11.5h.01"/></svg><span data-i18n="nav.games">Игры (Xbox)</span></button>
       <button type="button" data-section="mouse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 016 6v6a6 6 0 01-12 0V9a6 6 0 016-6zM12 3v7M6 10h12"/></svg><span data-i18n="nav.mouse">Управление ПК</span></button>
       <button type="button" data-section="doctor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 8v8M8 12h8"/></svg><span data-i18n="nav.doctor">Диагностика</span></button>
+      <button type="button" data-section="drivers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h8v8H8zM10 4v4M14 4v4M10 16v4M14 16v4M4 10h4M4 14h4M16 10h4M16 14h4"/></svg><span data-i18n="nav.drivers">Драйверы</span></button>
       <button type="button" data-section="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M10 14v6"/></svg><span data-i18n="nav.settings">Настройки</span></button>
     </nav>
 
@@ -378,7 +379,7 @@
           </div>
 
           <fieldset id="haptics-form" class="haptics-card">
-            <legend data-i18n="haptics.title">USB Audio Haptics (WASAPI Loopback)</legend>
+            <legend class="legend-tag"><span data-i18n="haptics.title">Аудио-тактика (USB и Bluetooth · WASAPI Loopback)</span> <span data-need="free"></span></legend>
             <div class="haptics-head">
               <label class="toggle"><input type="checkbox" id="haptics-enabled"><span data-i18n="haptics.enable">Передавать басы системного звука в актуаторы DualSense</span></label>
               <span id="haptics-status-pill" class="tag" data-i18n="haptics.status_off">Выключено</span>
@@ -393,7 +394,7 @@
                 <input type="range" id="haptics-cutoff" min="80" max="250" step="5" value="160">
               </label>
             </div>
-            <p id="haptics-hint" class="hint field-hint" data-i18n="haptics.hint">Работает без драйверов ядра и виртуальных аудиокабелей (каналы 3 и 4 по USB; динамик и наушники геймпада остаются беззвучными).</p>
+            <p id="haptics-hint" class="hint field-hint" data-i18n="haptics.hint">Работает без драйверов и виртуальных кабелей: по USB (каналы 3 и 4, 48 кГц) и по Bluetooth (отчёт 0x32/0x33 в полном режиме Bluetooth).</p>
             <div class="card-actions row">
               <button type="button" id="haptics-apply" class="primary" data-i18n="haptics.apply">Применить аудио-тактику</button>
               <button type="button" id="haptics-reset" class="ghost" data-i18n="btn.reset">Сбросить</button>
@@ -537,7 +538,7 @@
                   </label>
                 </div>
               </div>
-              <p class="hint field-hint" data-i18n="tuning.gyro_hint">«Гироскоп → Правый стик» и кривые стиков применяются в играх с Xbox-режимом (XInput DLL). «Гироскоп → Мышь» работает напрямую в Windows.</p>
+              <p class="hint field-hint" data-i18n="tuning.gyro_hint">«Гироскоп → Правый стик» и кривые стиков применяются через прокси-DLL XInput («Игры (Xbox)»). «Гироскоп → Мышь» работает напрямую в Windows, а для эмуляторов включите сервер DSU в «Настройках».</p>
             </fieldset>
 
             <fieldset id="edge-remap-card" class="edge-remap-card">
@@ -645,7 +646,7 @@
         <section id="section-games" class="section narrow-page" aria-labelledby="title-games" hidden>
           <div class="section-head">
             <div>
-              <h2 id="title-games" tabindex="-1" data-i18n="games.title">Игры (Xbox)</h2>
+              <div class="title-tag"><h2 id="title-games" tabindex="-1" data-i18n="games.title">Игры (Xbox)</h2><span data-need="free"></span></div>
               <p class="hint subtitle" data-i18n="games.sub">Подключает DualSense как Xbox-геймпад в старых играх через локальную XInput DLL без драйверов.</p>
             </div>
           </div>
@@ -684,7 +685,7 @@
         <section id="section-mouse" class="section" aria-labelledby="title-mouse" hidden>
           <div class="section-head">
             <div>
-              <h2 id="title-mouse" tabindex="-1" data-i18n="mouse.title">Управление ПК</h2>
+              <div class="title-tag"><h2 id="title-mouse" tabindex="-1" data-i18n="mouse.title">Управление ПК</h2><span data-need="free"></span></div>
               <p class="hint subtitle" data-i18n="mouse.sub">Управляйте курсором и клавишами Windows с тачпада, гироскопа, стика и кнопок без драйверов.</p>
             </div>
             <button type="button" id="mouse-save" class="primary" data-i18n="btn.save">Сохранить</button>
@@ -773,6 +774,34 @@
           <ul id="findings" class="plain findings-list" aria-live="polite"></ul>
         </section>
 
+        <!-- ==================== ДРАЙВЕРЫ ==================== -->
+        <section id="section-drivers" class="section narrow-page" aria-labelledby="title-drivers" hidden>
+          <div class="section-head">
+            <div>
+              <h2 id="title-drivers" tabindex="-1" data-i18n="drivers.title">Драйверы</h2>
+              <p class="hint subtitle" data-i18n="drivers.sub">PadLite работает и без них. Две дополнительные функции ставятся, только если вы этого захотите.</p>
+            </div>
+          </div>
+
+          <div id="drivers-reboot" class="banner warn" hidden>
+            <span id="drivers-reboot-text"></span>
+          </div>
+
+          <div class="grid equal-grid two-col feature-map">
+            <fieldset>
+              <legend><span data-need="free"></span></legend>
+              <ul id="free-features" class="plain"></ul>
+            </fieldset>
+            <fieldset>
+              <legend><span data-need="driver"></span></legend>
+              <ul id="driver-features" class="plain"></ul>
+              <p class="hint field-hint" data-i18n="drivers.map_hint">Пока драйвер не установлен, эти функции выключены и ни на что не влияют.</p>
+            </fieldset>
+          </div>
+
+          <ul id="driver-cards" class="plain driver-cards"></ul>
+        </section>
+
         <!-- ==================== НАСТРОЙКИ ==================== -->
         <section id="section-settings" class="section narrow-page" aria-labelledby="title-settings" hidden>
           <div class="section-head">
@@ -817,18 +846,6 @@
               </div>
             </fieldset>
 
-            <fieldset id="udp-form" class="card-flex">
-              <legend data-i18n="settings.udp_card">Локальный UDP Telemetry API (Уровень 2)</legend>
-              <label class="toggle"><input type="checkbox" id="udp-enabled"><span data-i18n="settings.udp_enable">Слушать JSON-пакеты на 127.0.0.1</span></label>
-              <div class="inline-action">
-                <label><span data-i18n="settings.udp_port">Порт (1024–65535)</span>
-                  <input type="number" id="udp-port" min="1024" max="65535" step="1" value="6969">
-                </label>
-                <button type="button" id="udp-save" data-i18n="btn.save">Сохранить</button>
-              </div>
-              <p class="hint field-hint" data-i18n="settings.udp_hint">Для модов и телеметрии (динамические L2/R2 и подсветка). Формат описан в docs/UDP_API.md.</p>
-            </fieldset>
-
             <fieldset class="card-flex">
               <legend data-i18n="settings.bt_card">Bluetooth</legend>
               <label class="toggle"><input type="checkbox" id="full-bt"><span data-i18n="settings.bt_full">Полный режим Bluetooth</span></label>
@@ -842,7 +859,31 @@
               </div>
             </fieldset>
 
-            <fieldset class="card-flex">
+            <fieldset id="dsu-form" class="card-flex">
+              <legend class="legend-tag"><span data-i18n="settings.dsu_card">Сервер DSU / Cemuhook (эмуляторы)</span> <span data-need="free"></span></legend>
+              <label class="toggle"><input type="checkbox" id="dsu-enabled"><span data-i18n="settings.dsu_enable">Отправлять ввод и гироскоп по UDP (127.0.0.1)</span></label>
+              <div class="inline-action">
+                <label><span data-i18n="settings.dsu_port">Порт (1024–65535)</span>
+                  <input type="number" id="dsu-port" min="1024" max="65535" step="1" value="26760">
+                </label>
+                <button type="button" id="dsu-save" data-i18n="btn.save">Сохранить</button>
+              </div>
+              <p class="hint field-hint" data-i18n="settings.dsu_hint">Для Cemu, Ryujinx, Dolphin, RPCS3 и др. Работает без драйверов (по Bluetooth включите полный режим для гироскопа).</p>
+            </fieldset>
+
+            <fieldset id="udp-form" class="card-flex">
+              <legend class="legend-tag"><span data-i18n="settings.udp_card">Локальный UDP Telemetry API (Уровень 2)</span> <span data-need="free"></span></legend>
+              <label class="toggle"><input type="checkbox" id="udp-enabled"><span data-i18n="settings.udp_enable">Слушать JSON-пакеты на 127.0.0.1</span></label>
+              <div class="inline-action">
+                <label><span data-i18n="settings.udp_port">Порт (1024–65535)</span>
+                  <input type="number" id="udp-port" min="1024" max="65535" step="1" value="6969">
+                </label>
+                <button type="button" id="udp-save" data-i18n="btn.save">Сохранить</button>
+              </div>
+              <p class="hint field-hint" data-i18n="settings.udp_hint">Для модов и телеметрии (динамические L2/R2 и подсветка). Формат описан в docs/UDP_API.md.</p>
+            </fieldset>
+
+            <fieldset class="card-flex settings-span">
               <legend data-i18n="settings.power_card">Выключить геймпад</legend>
               <p id="power-empty" class="hint" data-i18n="settings.power_empty">Нет подключённых геймпадов.</p>
               <ul id="power" class="plain power-list"></ul>
@@ -866,8 +907,8 @@
 
             <fieldset class="about-card settings-span">
               <legend data-i18n="settings.about_card">О программе и лицензия</legend>
-              <p id="about-version" class="about-title">PadLite 1.1.1</p>
-              <p class="hint field-hint" data-i18n="settings.about_desc">Бесплатная открытая утилита для DualSense без драйверов ядра и прав администратора (лицензия MIT). Не связана с Sony; DualSense и PlayStation — товарные знаки Sony.</p>
+              <p id="about-version" class="about-title">PadLite 1.2.1</p>
+              <p class="hint field-hint" data-i18n="settings.about_desc">Бесплатная открытая утилита для DualSense (лицензия MIT). Основные функции работают без драйверов ядра и прав администратора. Не связана с Sony; DualSense и PlayStation — товарные знаки Sony.</p>
               <div class="support-box">
                 <div class="support-copy">
                   <strong data-i18n="settings.support_title">Поддержать автора</strong>
@@ -895,5 +936,6 @@
   <script src="app.js"></script>
   <script src="tools.js"></script>
   <script src="tuning.js"></script>
+  <script src="drivers.js"></script>
 </body>
 </html>
