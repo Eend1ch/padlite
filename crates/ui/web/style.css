@@ -47,6 +47,11 @@
   --bad-bg: rgba(224, 108, 104, 0.09);
   --bad-line: rgba(224, 108, 104, 0.32);
 
+  /* Холодный цвет занят одним смыслом: «нужен драйвер» */
+  --driver: #9dbde8;
+  --driver-bg: rgba(120, 165, 225, 0.1);
+  --driver-line: rgba(120, 165, 225, 0.36);
+
   --radius: 12px;
   --radius-sm: 8px;
   --radius-lg: 16px;
@@ -2899,4 +2904,180 @@ html[lang="zh"] .pad .callout-text {
   .edge-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---------- Драйверы и метки «нужна ли установка» ---------- */
+.tag.need {
+  gap: 5px;
+  padding: 2px 9px 2px 7px;
+  white-space: nowrap;
+}
+
+.tag.need svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tag.need.driver {
+  color: var(--driver);
+  background: var(--driver-bg);
+  border-color: var(--driver-line);
+}
+
+.title-tag,
+.legend-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.feature-map {
+  margin-bottom: 14px;
+}
+
+.feature-map li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 4px 0;
+}
+
+.feature-map li .hint {
+  font-size: 12px;
+}
+
+button.feature-link {
+  padding: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+  color: var(--text);
+}
+
+button.feature-link:hover:not(:disabled) {
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.driver-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.driver-card {
+  padding: 15px 18px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-top-color: var(--sheen);
+  border-radius: var(--radius);
+}
+
+.driver-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.driver-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.driver-desc {
+  margin: 6px 0 8px;
+  max-width: 72ch;
+  color: var(--text-soft);
+}
+
+.driver-card label.toggle.locked {
+  cursor: default;
+  color: var(--dim);
+}
+
+.driver-status {
+  margin: 4px 0 0;
+}
+
+.driver-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  margin-top: 12px;
+}
+
+.driver-facts {
+  margin: 0;
+  font-size: 12px;
+}
+
+.driver-note {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+.driver-confirm {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--inset);
+  border: 1px solid var(--driver-line);
+  border-radius: var(--radius-sm);
+}
+
+.driver-confirm ol {
+  margin: 6px 0 12px;
+}
+
+.driver-progress {
+  margin-top: 12px;
+}
+
+.driver-progress p {
+  margin: 0 0 6px;
+}
+
+.ways {
+  margin-bottom: 14px;
+}
+
+.way {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 13px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.way.current {
+  border-color: var(--line-strong);
+}
+
+.way p {
+  margin: 0;
+  font-size: 12.8px;
+  color: var(--text-soft);
+}
+
+.way .link-btn {
+  margin-top: auto;
 }

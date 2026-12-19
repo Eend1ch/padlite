@@ -98,6 +98,8 @@ fn ids_start_at_one_and_requests_arrive_unchanged() {
                 minimize_to_tray: None,
                 udp_enabled: None,
                 udp_port: None,
+                virtual_pad: None,
+                hide_pad: None,
             },
             RequestBody::PowerOff { pad: 4 },
             RequestBody::SaveProfile {
@@ -268,6 +270,8 @@ fn published_messages_arrive() {
             problems: Vec::new(),
             mouse_paused: false,
             haptics_status: "off".into(),
+            virtual_status: "off".into(),
+            hide_status: "off".into(),
         };
         let input = ServerMessage::Input {
             v: 1,

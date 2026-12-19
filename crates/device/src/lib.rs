@@ -30,8 +30,8 @@ use std::time::{Duration, Instant};
 
 use hidapi::{BusType, HidApi, HidDevice};
 use padlite_core::{
-    bt_power_off_report, build_output_for, identify_hid, rumble_mode, Bus, Calibration, Mac, Model,
-    OutputCommand, RumbleMode,
+    bt_power_off_report, build_output_for, hid_instance_id, identify_hid, rumble_mode, Bus,
+    Calibration, Mac, Model, OutputCommand, RumbleMode,
 };
 use windows_sys::Win32::System::IO::CancelSynchronousIo;
 
@@ -76,6 +76,12 @@ pub struct Device {
 impl Device {
     pub fn key(&self) -> DeviceKey {
         DeviceKey::new(&self.path.to_string_lossy())
+    }
+
+    /// Имя экземпляра устройства для HidHide. Может содержать MAC: в журнал и окно
+    /// не выводить.
+    pub fn instance_id(&self) -> Option<String> {
+        hid_instance_id(&self.path.to_string_lossy())
     }
 
     /// MAC из серийной строки, без обращения к устройству.
@@ -167,6 +173,13 @@ impl Hid {
     /// не готово, поэтому несколько попыток.
     pub fn open(&self, device: &Device) -> Result<Reader, DeviceError> {
         self.open_retrying(&device.path).map(Reader)
+    }
+
+    /// Windows отказывает этой программе в доступе к геймпаду. Ничего не читает и не
+    /// пишет; прочие ошибки, например отключение, отказом не считаются.
+    pub fn denied(&self, device: &Device) -> bool {
+        matches!(probe_read_write(&device.path),
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied)
     }
 
     /// Отдельный дескриптор для записи: чтение в другом потоке ему не мешает.

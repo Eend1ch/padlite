@@ -37,6 +37,11 @@ window.PadLiteBridge = window.PadLiteBridge || (function () {
       setStartMenuShortcut: (enabled) => Promise.resolve(Boolean(enabled)),
       setCloseToTray: () => Promise.resolve(),
       keyNames: () => Promise.resolve([]),
+      listenDriver: () => Promise.resolve(),
+      driversStatus: absent,
+      installDriver: absent,
+      driverPage: absent,
+      uninstallDriver: absent,
     };
   }
   const invoke = tauri.core.invoke;
@@ -87,5 +92,14 @@ window.PadLiteBridge = window.PadLiteBridge || (function () {
     setStartMenuShortcut: (enabled) => invoke("set_start_menu_shortcut", { enabled }),
     setCloseToTray: (enabled) => invoke("set_close_to_tray", { enabled }),
     keyNames: () => invoke("key_names"),
+    // handler получает {id, phase: "download"|"verify"|"install", percent}
+    listenDriver: (handler) => tauri.event.listen("driver", (event) => handler(event.payload)),
+    // результат: [{id, name, version, publisher, license, size, installed, reboot, ...}]
+    driversStatus: () => invoke("drivers_status"),
+    // результат: true, если нужна перезагрузка; ошибка: {code, detail}
+    installDriver: (id) => invoke("driver_install", { id }),
+    driverPage: (id) => invoke("driver_page", { id }),
+    // открывает список программ Windows
+    uninstallDriver: () => invoke("driver_uninstall"),
   };
 })();

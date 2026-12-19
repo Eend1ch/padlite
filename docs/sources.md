@@ -29,8 +29,8 @@
 | S20 | https://learn.microsoft.com/windows/win32/setupapi/run-and-runonce-registry-keys | автозапуск, команда до 260 символов | документация Microsoft |
 | S21 | https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwineventhook | смена активного окна, нужен цикл сообщений | документация Microsoft |
 | S22 | https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput | ввод, ограничение UIPI | документация Microsoft |
-| S23 | https://docs.nefarius.at/projects/ViGEm/End-of-Life/ , https://github.com/nefarius/ViGEmBus | ViGEmBus закрыт | не проверена |
-| S24 | https://github.com/nefarius/HidHide | драйвер-фильтр скрытия устройств | не проверена |
+| S23 | https://docs.nefarius.at/projects/ViGEm/End-of-Life/ , https://github.com/nefarius/ViGEmBus | ViGEmBus закрыт; установщик 1.22.0 | BSD-3-Clause |
+| S24 | https://github.com/nefarius/HidHide | драйвер-фильтр скрытия устройств; IOCTL и поведение списков по исходникам выпуска 1.5.230 | MIT |
 | S25 | https://github.com/egormanga/SAxense , https://drqp.readthedocs.io/en/latest/_sources/Dev/saxense-feasibility.md.txt | HD-вибрация по BT, VID/PID | SAxense: MPL-2.0; обзор: не проверена |
 | S26 | https://www.notebookcheck.net/DualSense-PS5-controller-gains-haptics-over-Bluetooth-on-PC-closing-gap-with-Xbox.1321356.0.html | DSX эмулирует проводное подключение (платный, закрытый) | статья |
 | S27 | https://docs.rs/hidapi/latest/hidapi/ | крейт hidapi 2.6.7 | MIT |
@@ -74,3 +74,9 @@ MIT или Apache-2.0. Лицензии `windows`, `serde`, `tauri`, `tokio` н�
 ## Окна, мышь и клавиатура (волна 5)
 `SetWinEventHook`, `QueryFullProcessImageNameW`, `SendInput` и коды клавиш записаны по памяти о Windows SDK и
 документации Microsoft, страницы не открывались. Чужой код не копировался.
+
+## Необязательные драйверы (волна 6)
+Суммы SHA-256 установщиков посчитаны по файлам релизов 2026-12-19 и совпали с манифестами
+[winget-pkgs](https://github.com/microsoft/winget-pkgs) (`ViGEm.ViGEmBus` 1.22.0, `Nefarius.HidHide` 1.5.230), оттуда же
+ключи тихой установки. Оба файла подписаны Nefarius Software Solutions e.U. Клиент ViGEmBus: крейт
+[vigem-client](https://github.com/CasualX/vigem-client) 0.1.4, MIT. Код HidHide не копировался, взяты только факты.

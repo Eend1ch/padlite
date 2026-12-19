@@ -5,6 +5,7 @@ mod background;
 mod battery;
 mod calibration;
 mod doctor;
+mod drivers;
 mod dump;
 mod haptics;
 mod input;
@@ -27,6 +28,10 @@ pub use background::{autostart_command, bt_power_off_report, LowBattery, Throttl
 pub use battery::{parse_battery, Battery, BatteryFilter, ChargeStatus};
 pub use calibration::{Calibration, Motion};
 pub use doctor::{diagnose, DoctorFacts, Finding, Severity};
+pub use drivers::{
+    driver, from_multi_sz, hid_instance_id, install_outcome, plan_hide, plan_release, to_multi_sz,
+    Driver, ForeignDevices, HideLists, HideRecord, InstallOutcome, DRIVERS,
+};
 pub use dump::{dump_header, dump_line};
 pub use haptics::{
     render_4ch_haptics, soft_clip, AudioHapticsConfig, BiquadLowPass, HapticsStatus,

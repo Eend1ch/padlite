@@ -167,6 +167,7 @@ async function runDoctor(list) {
       pads: state ? state.pads : [],
       fullBluetooth: Boolean(state && state.config.full_bluetooth),
       problems: state ? state.problems || [] : [],
+      hiddenByUs: Boolean(state && state.hide_status === "active"),
     });
     lastFindings.set(list, findings);
     list.replaceChildren(...findings.map(adviceItem));

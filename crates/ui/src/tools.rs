@@ -15,14 +15,9 @@ use padlite_core::{
 use serde::Serialize;
 use tauri::Window;
 use windows_sys::core::BOOL;
-use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_SUCCESS, HWND, INVALID_HANDLE_VALUE, LPARAM,
-};
+use windows_sys::Win32::Foundation::{CloseHandle, HWND, INVALID_HANDLE_VALUE, LPARAM};
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
-};
-use windows_sys::Win32::System::Registry::{
-    RegCloseKey, RegOpenKeyExW, HKEY, HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE,
 };
 use windows_sys::Win32::System::Threading::{
     OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -32,6 +27,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::dialog::{self, Kind};
+use crate::drivers::service_exists;
 
 /// Больше файл профилей быть не может.
 const MAX_FILE: u64 = 1024 * 1024;
@@ -93,6 +89,7 @@ pub fn doctor(
     pads: Vec<PadState>,
     full_bluetooth: bool,
     problems: Vec<String>,
+    hidden_by_us: bool,
 ) -> Vec<Advice> {
     let facts = DoctorFacts {
         daemon,
@@ -100,7 +97,8 @@ pub fn doctor(
         full_bluetooth,
         problems,
         processes: processes(),
-        hidhide: hidhide_installed(),
+        // если геймпад прячет сам PadLite, предупреждать не о чем
+        hidhide: !hidden_by_us && service_exists("HidHide"),
     };
     diagnose(&facts)
         .into_iter()
@@ -139,29 +137,6 @@ fn processes() -> Vec<String> {
         CloseHandle(snapshot);
     }
     names
-}
-
-fn hidhide_installed() -> bool {
-    let key: Vec<u16> = r"SYSTEM\CurrentControlSet\Services\HidHide"
-        .encode_utf16()
-        .chain([0])
-        .collect();
-    let mut handle: HKEY = std::ptr::null_mut();
-    // SAFETY: строка завершена нулём; открытый ключ закрывается.
-    unsafe {
-        let status = RegOpenKeyExW(
-            HKEY_LOCAL_MACHINE,
-            key.as_ptr(),
-            0,
-            KEY_QUERY_VALUE,
-            &mut handle,
-        );
-        if status != ERROR_SUCCESS {
-            return false;
-        }
-        RegCloseKey(handle);
-    }
-    true
 }
 
 const PROFILE_FILTER: &str = "Профили PadLite (*.json)\0*.json\0";

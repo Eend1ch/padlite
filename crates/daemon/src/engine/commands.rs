@@ -88,6 +88,7 @@ impl Engine {
         }
         self.sync_mouse();
         self.sync_haptics();
+        self.sync_virtual(false);
     }
 
     /// Синхронизирует движок USB Audio Haptics (WASAPI Loopback) с настройками и активными геймпадами.
@@ -229,6 +230,7 @@ impl Engine {
         self.set_mic(self.config.mic_button);
         self.sync_udp();
         self.mouse.resume();
+        self.sync_virtual(false);
         self.reconfigure(id, true)
     }
 
@@ -318,6 +320,8 @@ impl Engine {
             minimize_to_tray,
             udp_enabled,
             udp_port,
+            virtual_pad,
+            hide_pad,
         } = changes;
         if low_battery_percent.is_some_and(|p| p > 100) {
             return failure(id, "bad_value", "порог заряда: от 0 до 100");
@@ -353,6 +357,16 @@ impl Engine {
         }
         if udp_changed {
             self.sync_udp();
+        }
+        if let Some(on) = virtual_pad {
+            self.config.virtual_pad = on;
+        }
+        if let Some(on) = hide_pad {
+            self.config.hide_pad = on;
+        }
+        if virtual_pad.is_some() || hide_pad.is_some() {
+            // драйвер могли только что установить: пробуем снова
+            self.sync_virtual(true);
         }
         if let Some(map) = mouse {
             self.config.mouse = map;
@@ -419,6 +433,8 @@ impl Engine {
                 minimize_to_tray,
                 udp_enabled,
                 udp_port,
+                virtual_pad,
+                hide_pad,
             } => self.configure(
                 id,
                 Changes {
@@ -431,6 +447,8 @@ impl Engine {
                     minimize_to_tray,
                     udp_enabled,
                     udp_port,
+                    virtual_pad,
+                    hide_pad,
                 },
             ),
             RequestBody::PowerOff { pad } => return self.start_power_off(id, PadId(pad), reply),
@@ -565,6 +583,8 @@ impl Engine {
             problems: self.problem_lines(),
             mouse_paused: self.mouse.paused(),
             haptics_status: self.current_haptics_status().as_str().into(),
+            virtual_status: self.virtual_status().into(),
+            hide_status: self.hide_status().into(),
         }
     }
 

@@ -70,6 +70,8 @@ fn every_body() -> Vec<(Value, RequestBody)> {
                 minimize_to_tray: None,
                 udp_enabled: None,
                 udp_port: None,
+                virtual_pad: None,
+                hide_pad: None,
             },
         ),
         (
@@ -116,6 +118,8 @@ fn optional_fields_have_defaults() {
                 minimize_to_tray: None,
                 udp_enabled: None,
                 udp_port: None,
+                virtual_pad: None,
+                hide_pad: None,
             }
         ))
     );
@@ -410,6 +414,8 @@ fn state_line() {
         problems: Vec::new(),
         mouse_paused: false,
         haptics_status: "off".into(),
+        virtual_status: "off".into(),
+        hide_status: "off".into(),
     });
     assert_eq!(j["type"], "state");
     assert_eq!(j["pads"][0]["id"], 1);
@@ -433,6 +439,9 @@ fn state_line() {
     assert_eq!(config.remove("minimize_to_tray"), Some(json!(true)));
     assert_eq!(config.remove("udp_enabled"), Some(json!(false)));
     assert_eq!(config.remove("udp_port"), Some(json!(6969)));
+    // драйверы по умолчанию не нужны
+    assert_eq!(config.remove("virtual_pad"), Some(json!(false)));
+    assert_eq!(config.remove("hide_pad"), Some(json!(false)));
     assert_eq!(
         Value::Object(config),
         json!({"full_bluetooth":true,"low_battery_percent":30,"mic_button":false,"settings":{}})

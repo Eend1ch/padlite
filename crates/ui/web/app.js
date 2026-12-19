@@ -1418,6 +1418,8 @@ const configure = (change) => ({
   minimize_to_tray: null,
   udp_enabled: null,
   udp_port: null,
+  virtual_pad: null,
+  hide_pad: null,
   ...change,
 });
 

@@ -189,6 +189,10 @@ pub struct Config {
     pub minimize_to_tray: bool,
     pub udp_enabled: bool,
     pub udp_port: u16,
+    /// Xbox-геймпад для всех игр (драйвер ViGEmBus).
+    pub virtual_pad: bool,
+    /// Пока он работает, прятать настоящий геймпад от игр (драйвер HidHide).
+    pub hide_pad: bool,
     pub settings: Settings,
     pub profiles: Vec<Profile>,
     pub active_profile: Option<String>,
@@ -205,6 +209,8 @@ impl Default for Config {
             minimize_to_tray: true,
             udp_enabled: false,
             udp_port: DEFAULT_UDP_PORT,
+            virtual_pad: false,
+            hide_pad: false,
             settings: Settings::default(),
             profiles: Vec::new(),
             active_profile: None,

@@ -57,6 +57,7 @@ impl Engine {
         let edge_cfg = self.edge_remap_cfg.clone();
         let smart_cmd = self.commands.clone();
         let smart_wake = self.events.clone();
+        let virtual_pads = self.virtual_pads.clone();
         let mut smart_was_down = false;
         let mut edge_was_down = [false; 4];
         let opened = self.hid.open(&device).and_then(|reader| {
@@ -103,6 +104,9 @@ impl Engine {
                             edge_was_down[idx] = down;
                         }
                     }
+                }
+                if virtual_pads.report(id, &state) && smart_cmd.send(Command::VirtualPad).is_ok() {
+                    smart_wake.wake();
                 }
                 feed.report_state(at, &state);
                 monitor.keep_state(at, &state)
@@ -242,6 +246,7 @@ impl Engine {
         self.changed = true;
         self.sync_mouse();
         self.sync_haptics();
+        self.sync_virtual(false);
     }
 
     /// Мышью (и Gyro-to-Mouse / Edge-клавишами из Tuning) управляет активное соединение геймпада с наименьшим номером.
@@ -317,6 +322,7 @@ impl Engine {
             Ok(Ok(calibration)) => {
                 source.calibration = Some(calibration);
                 self.sync_mouse();
+                self.sync_virtual(false);
             }
             Ok(Err(_)) => log!("Калибровка неверна, датчики по запасным коэффициентам."),
             Err(error) => log!("Калибровка не прочитана: {error}."),

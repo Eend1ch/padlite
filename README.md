@@ -9,11 +9,11 @@
   <a href="https://github.com/Eend1ch/padlite/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Eend1ch/padlite?style=social"></a>
 </p>
 
-**Adaptive triggers, audio haptics, gyro and stick curves for DualSense on Windows. The background service needs about 9 MB of RAM, no kernel drivers and no admin rights.**
+**Adaptive triggers, audio haptics, gyro and stick curves for DualSense on Windows. The background service needs about 9 MB of RAM, and core features need no kernel drivers or admin rights.**
 
 **English** | [Українська](README.uk.md) | [Русский](README.ru.md)
 
-Free, open-source (**MIT**) DualSense manager for Windows, **no kernel drivers** and **no administrator privileges** required.  
+Free, open-source (**MIT**) DualSense manager for Windows. Core features need **no kernel drivers** and **no administrator privileges**.  
 See `docs/HARDWARE_CHECKLIST.md` for what has been verified on real hardware vs. what still needs hardware testing.
 
 ![PadLite tour](docs/media/tour.gif)
@@ -34,7 +34,7 @@ Competitor facts are taken from their public pages on 2026-11-26 (sources: [`doc
 | | **PadLite 1.1.1** | **[DS4Windows](https://github.com/schmaldeo/DS4Windows)** | **[DSX](https://store.steampowered.com/app/1812620/DSX/)** |
 |---|---|---|---|
 | **Price & license** | Free, MIT | Free, GPL-3.0 (repository archived 2026-03-05) | Paid, closed source, paid DSX+ DLC |
-| **Drivers / admin rights** | **None**, plain HID, no admin rights | ViGEmBus driver, .NET 8 | Virtual controller drivers |
+| **Drivers / admin rights** | **None** for core features. Optional: [ViGEmBus and HidHide](#optional-drivers) | ViGEmBus driver, .NET 8 | Virtual controller drivers |
 | **Memory** | Background service: **9 MB** idle (BT), **13 MB** with DualSense on USB. Settings window: **+~85 MB** (WebView2) while open, freed on close | No published figure | No published figure; users reported [2-4% CPU with no controller](https://steamcommunity.com/app/1812620/discussions/0/603018861670881245/) and a [memory leak](https://steamcommunity.com/app/1812620/discussions/0/4625853071149339102/) (acknowledged by the developer) |
 | **Download / disk** | 3.7 MB portable ZIP | - | ~600 MB (developer's figure) |
 | **Audio haptics** | USB, via WASAPI loopback, no virtual audio cable | Not listed in its README | Bluetooth audio & haptics in DSX+ (beta) |
@@ -67,6 +67,20 @@ For games that only support Xbox controllers, PadLite copies its local XInput pr
 - **Do not use with online games or anti-cheat**: PadLite blocks enabling when a known anti-cheat is detected, but the list is not exhaustive.
 - May not work with every game; antivirus may warn about a new DLL; disable Steam Input if you see double inputs.
 - Verified on real hardware in **Red Dead Redemption 2 (RDR2)**.
+
+## Optional Drivers
+Everything else works without them. The **Drivers** page shows which features work right away and which need an install. PadLite downloads nothing until you press the button.
+
+| Feature | Driver | Restart |
+|---|---|---|
+| **Xbox controller in every game**: Windows sees the DualSense as an Xbox 360 pad, with rumble, stick curves and gyro | [ViGEmBus](https://github.com/nefarius/ViGEmBus) 1.22.0 | Usually not needed |
+| **Hide the real controller from games**: removes double input while the Xbox controller is on | [HidHide](https://github.com/nefarius/HidHide) 1.5.230 | Needed |
+
+- The installer comes from the driver author's GitHub releases. Its size and SHA-256 are built into PadLite, so a modified file will not run. Only the installer gets admin rights, through the Windows prompt.
+- ViGEmBus has had no updates since November 2023. Anti-cheat in online games may block virtual controllers.
+- Games see the controller again once you turn the feature off or close PadLite. If it stays hidden after a crash, start PadLite.
+- Uninstall the drivers from the Windows app list.
+- **These features have not been tested on a real controller yet**, see `docs/HARDWARE_CHECKLIST.md`.
 
 ## Building from Source
 Requires Rust (`stable`, MSVC) with `x86_64-pc-windows-msvc` and `i686-pc-windows-msvc` targets (the 32-bit target is needed for 32-bit games: `rustup target add i686-pc-windows-msvc`) and WebView2 Runtime for the UI window.

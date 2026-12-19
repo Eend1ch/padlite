@@ -93,6 +93,11 @@ impl Store {
         }
     }
 
+    /// Что PadLite добавил в HidHide: нужно, чтобы убрать это после сбоя.
+    pub fn hidden_pads_file(&self) -> Option<PathBuf> {
+        Some(self.path.as_ref()?.with_file_name("hidden_pads.json"))
+    }
+
     /// Папка `%APPDATA%\PadLite\profiles`.
     fn profiles_dir(&self) -> Option<PathBuf> {
         Some(self.path.as_ref()?.parent()?.join("profiles"))

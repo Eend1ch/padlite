@@ -5,6 +5,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod dialog;
+mod drivers;
 mod games;
 mod instance;
 mod tools;
@@ -258,6 +259,7 @@ fn main() -> ExitCode {
         .manage(Link::default())
         .manage(TrayPolicy::default())
         .manage(games::Games::default())
+        .manage(drivers::Installing::default())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 instance::mark(window.hwnd()?.0);
@@ -281,6 +283,10 @@ fn main() -> ExitCode {
             games::game_disable,
             games::game_remove,
             games::game_pick,
+            drivers::drivers_status,
+            drivers::driver_install,
+            drivers::driver_page,
+            drivers::driver_uninstall,
             tools::stick_rest,
             tools::stick_circle,
             tools::doctor,

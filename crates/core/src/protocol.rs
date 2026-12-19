@@ -75,6 +75,10 @@ pub enum RequestBody {
         udp_enabled: Option<bool>,
         #[serde(default)]
         udp_port: Option<u16>,
+        #[serde(default)]
+        virtual_pad: Option<bool>,
+        #[serde(default)]
+        hide_pad: Option<bool>,
     },
     PowerOff {
         pad: u32,
@@ -159,6 +163,14 @@ pub enum ServerMessage {
         /// Статус движка USB Audio Haptics ("off", "active", "usb_required", "feedback_loop_guard", …).
         #[serde(default)]
         haptics_status: String,
+        /// Xbox-геймпад для всех игр: "off", "no_pad", "paused", "starting", "active",
+        /// "no_driver", "error".
+        #[serde(default)]
+        virtual_status: String,
+        /// Скрытие настоящего геймпада: "off", "waiting", "active", "no_driver", "busy",
+        /// "inverse", "foreign", "denied", "error".
+        #[serde(default)]
+        hide_status: String,
     },
     Input {
         v: u32,
