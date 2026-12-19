@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use padlite_core::{
     to_xinput_tuned, Calibration, ControllerTuning, GyroFilter, InputState, PadId, XGamepad,
@@ -21,6 +22,10 @@ use crate::engine::Command;
 
 /// Больше XInput не различает.
 pub const MAX_PADS: usize = 4;
+/// Сколько ждать Windows. Драйвер сам ждёт только секунду, а при первом включении
+/// Windows настраивает новое устройство дольше.
+const READY_LIMIT: Duration = Duration::from_secs(30);
+const READY_PAUSE: Duration = Duration::from_millis(100);
 
 /// Чем закончилась отправка состояния.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -191,6 +196,11 @@ impl Bridge {
         (start, removed)
     }
 
+    /// Двойника с этим номером всё ещё ждут.
+    fn awaits(&self, pad: PadId, token: u64) -> bool {
+        matches!(self.lock().slots.get(&pad), Some(Slot::Starting(t)) if *t == token)
+    }
+
     /// `false`: геймпад больше не нужен, `target` уже отключён.
     pub fn install(&self, pad: PadId, token: u64, target: Box<dyn Target>) -> bool {
         let mut inner = self.lock();
@@ -270,7 +280,7 @@ pub fn start(
     let spawned = thread::Builder::new()
         .name("padlite-vpad".into())
         .spawn(move || {
-            match plug_in() {
+            match plug_in(|| shared.awaits(pad, token)) {
                 Ok((target, notifications)) => {
                     if shared.install(pad, token, Box::new(target)) {
                         let (commands, events) = (commands.clone(), events.clone());
@@ -303,10 +313,23 @@ pub fn start(
     }
 }
 
-fn plug_in() -> Result<(XTarget, vigem_client::XRequestNotification), Error> {
+fn plug_in(
+    wanted: impl Fn() -> bool,
+) -> Result<(XTarget, vigem_client::XRequestNotification), Error> {
     let mut target = XTarget::new(Client::connect()?, TargetId::XBOX360_WIRED);
     target.plugin()?;
-    target.wait_ready()?;
+    let limit = Instant::now() + READY_LIMIT;
+    // готовность драйвер сообщает один раз; если сообщение пропущено, о ней говорит
+    // номер, который Windows выдала геймпаду
+    while let Err(error) = target.wait_ready() {
+        if target.get_user_index().is_ok() {
+            break;
+        }
+        if Instant::now() >= limit || !wanted() {
+            return Err(error);
+        }
+        thread::sleep(READY_PAUSE);
+    }
     let notifications = target.request_notification()?;
     Ok((target, notifications))
 }
@@ -394,10 +417,13 @@ mod tests {
     fn unplugs_when_not_wanted_even_if_late() {
         let bridge = Bridge::default();
         let (start, _) = bridge.assign(pads(&[(1, 1), (2, 2)]), None, false);
+        assert!(bridge.awaits(PadId(2), start[1].1));
         let (target, _, unplugged) = fake(Submit::Done);
         assert!(bridge.install(PadId(1), start[0].1, target));
         let (_, removed) = bridge.assign(Vec::new(), None, false);
         assert_eq!(removed, [PadId(1)]);
+        // ждать второго больше незачем
+        assert!(!bridge.awaits(PadId(2), start[1].1));
         assert!(unplugged.load(Ordering::Relaxed));
         // второй подключился, когда функцию уже выключили
         let (target, _, unplugged) = fake(Submit::Done);
